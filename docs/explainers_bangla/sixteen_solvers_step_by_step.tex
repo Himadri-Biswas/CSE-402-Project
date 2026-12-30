@@ -1,0 +1,2449 @@
+%=============================================================================
+%  All 16 benchmarked solvers, simulated step by step (Bangla narration)
+%  SolveBench, CSE 402, Section A2
+%  Compile with XeLaTeX (Bangla needs it):   xelatex beamer.tex
+%  Every "animation" is a beamer overlay: press next-page and the matrix moves.
+%=============================================================================
+\documentclass[aspectratio=169,10pt]{beamer}
+\usefonttheme{professionalfonts}
+\usepackage[no-math]{fontspec}
+\setmainfont{Nirmala UI}[Script=Bengali]
+\setsansfont{Nirmala UI}[Script=Bengali]
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{pifont}
+\usepackage{cancel}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,fit,backgrounds,shapes.geometric}
+\graphicspath{{../../results/figures/}}
+
+\newcommand{\cmark}{\textcolor{LSgreen}{\ding{51}}}
+\newcommand{\xmark}{\textcolor{LSred}{\ding{55}}}
+
+%------------------------------------------------ palette (same as present.tex)
+\definecolor{LSnavy}{RGB}{15,52,80}
+\definecolor{LSteal}{RGB}{18,110,120}
+\definecolor{LSgold}{RGB}{193,138,52}
+\definecolor{LSgreen}{RGB}{40,120,86}
+\definecolor{LSred}{RGB}{176,58,58}
+\definecolor{LSbg}{RGB}{252,251,248}
+\definecolor{LSgray}{RGB}{92,100,108}
+\definecolor{LSlight}{RGB}{234,240,240}
+\definecolor{LSlightgold}{RGB}{247,241,229}
+\definecolor{LSpurple}{RGB}{110,80,160}
+\definecolor{LSblue}{RGB}{40,100,180}
+
+%------------------------------------------------ beamer look & feel
+\usetheme{default}
+\setbeamertemplate{navigation symbols}{}
+\setbeamercolor{background canvas}{bg=LSbg}
+\setbeamercolor{normal text}{fg=LSnavy}
+\setbeamercolor{structure}{fg=LSteal}
+\setbeamercolor{frametitle}{fg=LSnavy,bg=LSbg}
+\setbeamercolor{title}{fg=LSnavy}
+\setbeamercolor{itemize item}{fg=LSteal}
+\setbeamercolor{block title}{fg=white,bg=LSteal}
+\setbeamercolor{block body}{fg=LSnavy,bg=LSlight}
+\setbeamercolor{block title alerted}{fg=white,bg=LSred}
+\setbeamercolor{block body alerted}{fg=LSnavy,bg=LSred!8}
+\setbeamercolor{block title example}{fg=white,bg=LSgreen}
+\setbeamercolor{block body example}{fg=LSnavy,bg=LSgreen!8}
+\setbeamerfont{frametitle}{series=\bfseries,size=\large}
+\setbeamertemplate{itemize item}{\small\raise0.15ex\hbox{\ding{110}}}
+\setbeamertemplate{frametitle}{%
+  \vspace{0.45em}%
+  \begin{beamercolorbox}[wd=\paperwidth,leftskip=0.8cm,rightskip=0.8cm]{frametitle}%
+    \strut\insertframetitle\strut\par
+    {\color{LSteal}\rule{0.55\linewidth}{1.4pt}}%
+    {\color{LSgold}\rule{0.10\linewidth}{1.4pt}}%
+  \end{beamercolorbox}%
+}
+\setbeamertemplate{footline}{%
+  \hbox{%
+    \begin{beamercolorbox}[wd=.5\paperwidth,ht=2.4ex,dp=1.1ex,leftskip=0.8cm]{}%
+      {\color{LSgray}\scriptsize SolveBench · 16টা Solver, ধাপে ধাপে}%
+    \end{beamercolorbox}%
+    \begin{beamercolorbox}[wd=.5\paperwidth,ht=2.4ex,dp=1.1ex,rightskip=0.8cm]{}%
+      \hfill{\color{LSteal}\scriptsize\bfseries\insertframenumber}%
+    \end{beamercolorbox}}%
+}
+
+%------------------------------------------------ matrix drawing styles
+\tikzset{
+  cell/.style={minimum size=6.6mm, inner sep=0pt, font=\normalsize},
+  diagc/.style={draw=LSteal!60, densely dashed},
+  zero/.style={fill=LSred!22, draw=LSred, very thick},
+  dg/.style={fill=LSgreen!22, draw=LSgreen, very thick},
+  hl/.style={fill=LSgold!40},
+  hlr/.style={fill=LSred!15},
+  dim/.style={text=LSgray!45},
+  pick/.style={draw=LSteal, line width=1.6pt, circle, inner sep=0pt, minimum size=6.2mm},
+  pickm/.style={draw=LSpurple, line width=1.6pt, circle, inner sep=0pt, minimum size=6.2mm},
+  ok/.style={fill=LSteal!18},
+  bad/.style={fill=LSgray!15, text=LSgray!55},
+  tag/.style={font=\scriptsize\bfseries, text=white, rounded corners=2pt, inner sep=2.2pt, minimum width=6mm},
+  tagA/.style={fill=LSteal}, tagB/.style={fill=LSgold}, tagC/.style={fill=LSpurple}, tagD/.style={fill=LSblue},
+  colh/.style={font=\scriptsize, text=LSgray},
+  note/.style={font=\small, text=LSnavy, align=left},
+  box/.style={draw=LSteal, rounded corners=3pt, fill=LSlight, align=center, inner sep=5pt},
+}
+
+\newcommand{\bn}[1]{\textbf{\textcolor{LSteal}{#1}}}
+\newcommand{\rd}[1]{\textbf{\textcolor{LSred}{#1}}}
+\newcommand{\gd}[1]{\textbf{\textcolor{LSgold}{#1}}}
+\newcommand{\gr}[1]{\textbf{\textcolor{LSgreen}{#1}}}
+
+\title{16টা solver, ধাপে ধাপে}
+\subtitle{row swap থেকে MC64, তারপর আমাদের bottleneck — প্রতিটা ধাপ animation-এ}
+\author{SolveBench · CSE 402 · Section A2}
+\date{}
+
+\begin{document}
+
+\begin{frame}[plain]
+\vspace{1.2cm}
+{\color{LSgold}\rule{2cm}{3pt}}\par\vspace{0.4cm}
+{\Large\bfseries\color{LSteal} SOLVEBENCH}\par\vspace{0.2cm}
+{\LARGE\bfseries 16টা solver, ধাপে ধাপে}\par\vspace{0.25cm}
+{\large ছোট্ট 3$\times$3 সিস্টেমে প্রতিটা method-এর পুরো solve — animation-এ}\par\vspace{0.6cm}
+{\color{LSgray} পাতা বদলালেই একটা করে ধাপ এগোবে। direct, stationary, Krylov, preconditioned — আর library-র ভেতরে কী হয়, সেটাও।}\par
+\vfill
+{\small\color{LSgray} CSE 402 · Section A2 · 2105037 · 2105038 · 2105042 · 2105047 · 2105054}
+\end{frame}
+
+
+\begin{frame}{আমরা যে 16টা method তুলনা করেছি}
+\begin{center}\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{p{3.2cm}p{7.6cm}p{1cm}}
+\toprule \textbf{Family} & \textbf{Methods} & \textbf{সংখ্যা}\\\midrule
+\uncover<2->{Direct, হাতে লেখা} & \uncover<2->{Gauss elimination, Gauss-Jordan, LU, Cholesky} & \uncover<2->{4}\\
+\uncover<3->{Direct, library} & \uncover<3->{\texttt{spsolve}, \texttt{splu} (SuperLU)} & \uncover<3->{2}\\
+\uncover<4->{Stationary} & \uncover<4->{Jacobi, Gauss-Seidel, SOR} & \uncover<4->{3}\\
+\uncover<5->{Krylov} & \uncover<5->{Conjugate Gradient, BiCGSTAB, GMRES(30)} & \uncover<5->{3}\\
+\uncover<6->{Preconditioned} & \uncover<6->{ILU only, ILU-BiCGSTAB, ILU-GMRES(30), ILU-Krylov (dispatched)} & \uncover<6->{4}\\
+\bottomrule
+\end{tabular}\end{center}
+\only<7>{\centering এই deck-এ প্রতিটা method-কে একটা ছোট সিস্টেমে একদম শুরু থেকে শেষ পর্যন্ত চালিয়ে দেখব।\par}
+\end{frame}
+
+
+\begin{frame}{তিনটা ছোট্ট সিস্টেম, আর কেন তিনটা}
+\begin{columns}[T]
+\column{0.32\textwidth}\centering
+\textbf{Direct method-এর জন্য}\par\vspace{0.1cm}
+$A_d = \begin{pmatrix}4&2&2\\2&5&3\\2&3&6\end{pmatrix}$\par $b = (8,\,10,\,11)$\par\vspace{0.1cm}
+উত্তর $x = (1, 1, 1)$\par\vspace{0.2cm}
+\uncover<2->{\small symmetric positive definite, তাই Cholesky-ও চলে। সংখ্যাগুলো এমনভাবে বাছা যে ভাগফল সুন্দর আসে।}
+\column{0.32\textwidth}\centering
+\textbf{Library (SuperLU)-র জন্য}\par\vspace{0.1cm}
+$A_s = \begin{pmatrix}0&3&2\\7&4&5\\6&0&4\end{pmatrix}$\par $b = (5,\,16,\,10)$\par\vspace{0.1cm}
+উত্তর $x = (1, 1, 1)$\par\vspace{0.2cm}
+\uncover<3->{\small $a_{11} = 0$! Jacobi এখানে চালানোই যায় না। দেখব SuperLU কীভাবে pivoting দিয়ে পার পায়।}
+\column{0.32\textwidth}\centering
+\textbf{Iterative method-এর জন্য}\par\vspace{0.1cm}
+$A_i = \begin{pmatrix}4&1&1\\1&4&0\\1&0&4\end{pmatrix}$\par $b = (9,\,9,\,13)$\par\vspace{0.1cm}
+উত্তর $x = (1, 2, 3)$\par\vspace{0.2cm}
+\uncover<4->{\small SPD আর diagonally dominant, তাই সব iterative method converge করে। দুইটা শূন্য আছে — ILU-তে এরা কাজে লাগবে।}
+\end{columns}
+\vspace{0.3cm}
+\uncover<5->{\centering\small\color{LSgray} সব সংখ্যা project-এর নিজের solver (\texttt{src/solvebench}) দিয়ে যাচাই করা। tolerance: $\|Ax-b\|/\|b\| \le 10^{-8}$।\par}
+\end{frame}
+
+\begin{frame}{Direct ১. Gauss elimination (partial pivoting সহ)}
+\begin{columns}[c]
+\column{0.53\textwidth}\centering
+\only<1>{\begin{tikzpicture}[scale=0.9,every node/.style={transform shape}]
+\path[use as bounding box] (-1.3,-2.4) rectangle (6.9,0.7);
+\node[cell,] (G-0-0) at (0.000,0.000) {$4$};
+\node[cell,] (G-0-1) at (0.820,0.000) {$2$};
+\node[cell,] (G-0-2) at (1.640,0.000) {$2$};
+\node[cell,] (G-1-0) at (0.000,-0.820) {$2$};
+\node[cell,] (G-1-1) at (0.820,-0.820) {$5$};
+\node[cell,] (G-1-2) at (1.640,-0.820) {$3$};
+\node[cell,] (G-2-0) at (0.000,-1.640) {$2$};
+\node[cell,] (G-2-1) at (0.820,-1.640) {$3$};
+\node[cell,] (G-2-2) at (1.640,-1.640) {$6$};
+\node[cell,] (G-0-b) at (2.700,0.000) {$8$};
+\node[cell,] (G-1-b) at (2.700,-0.820) {$10$};
+\node[cell,] (G-2-b) at (2.700,-1.640) {$11$};
+\draw[LSgray,thick,densely dotted] (2.200,0.430) -- (2.200,-2.070);
+\draw[thick] (-0.340,0.430) -- (-0.470,0.430) -- (-0.470,-2.070) -- (-0.340,-2.070);
+\draw[thick] (3.040,0.430) -- (3.170,0.430) -- (3.170,-2.070) -- (3.040,-2.070);
+\node[tag,tagA] at (-0.890,0.000) {R1};
+\node[tag,tagB] at (-0.890,-0.820) {R2};
+\node[tag,tagC] at (-0.890,-1.640) {R3};
+
+\end{tikzpicture}}%
+\only<2>{\begin{tikzpicture}[scale=0.9,every node/.style={transform shape}]
+\path[use as bounding box] (-1.3,-2.4) rectangle (6.9,0.7);
+\node[cell,hl] (G-0-0) at (0.000,0.000) {$4$};
+\node[cell,] (G-0-1) at (0.820,0.000) {$2$};
+\node[cell,] (G-0-2) at (1.640,0.000) {$2$};
+\node[cell,ok] (G-1-0) at (0.000,-0.820) {$2$};
+\node[cell,] (G-1-1) at (0.820,-0.820) {$5$};
+\node[cell,] (G-1-2) at (1.640,-0.820) {$3$};
+\node[cell,ok] (G-2-0) at (0.000,-1.640) {$2$};
+\node[cell,] (G-2-1) at (0.820,-1.640) {$3$};
+\node[cell,] (G-2-2) at (1.640,-1.640) {$6$};
+\node[cell,] (G-0-b) at (2.700,0.000) {$8$};
+\node[cell,] (G-1-b) at (2.700,-0.820) {$10$};
+\node[cell,] (G-2-b) at (2.700,-1.640) {$11$};
+\draw[LSgray,thick,densely dotted] (2.200,0.430) -- (2.200,-2.070);
+\draw[thick] (-0.340,0.430) -- (-0.470,0.430) -- (-0.470,-2.070) -- (-0.340,-2.070);
+\draw[thick] (3.040,0.430) -- (3.170,0.430) -- (3.170,-2.070) -- (3.040,-2.070);
+\node[tag,tagA] at (-0.890,0.000) {R1};
+\node[tag,tagB] at (-0.890,-0.820) {R2};
+\node[tag,tagC] at (-0.890,-1.640) {R3};
+
+\end{tikzpicture}}%
+\only<3>{\begin{tikzpicture}[scale=0.9,every node/.style={transform shape}]
+\path[use as bounding box] (-1.3,-2.4) rectangle (6.9,0.7);
+\node[cell,hl] (G-0-0) at (0.000,0.000) {$4$};
+\node[cell,hl] (G-0-1) at (0.820,0.000) {$2$};
+\node[cell,hl] (G-0-2) at (1.640,0.000) {$2$};
+\node[cell,hlr] (G-1-0) at (0.000,-0.820) {$2$};
+\node[cell,hlr] (G-1-1) at (0.820,-0.820) {$5$};
+\node[cell,hlr] (G-1-2) at (1.640,-0.820) {$3$};
+\node[cell,] (G-2-0) at (0.000,-1.640) {$2$};
+\node[cell,] (G-2-1) at (0.820,-1.640) {$3$};
+\node[cell,] (G-2-2) at (1.640,-1.640) {$6$};
+\node[cell,hl] (G-0-b) at (2.700,0.000) {$8$};
+\node[cell,hlr] (G-1-b) at (2.700,-0.820) {$10$};
+\node[cell,] (G-2-b) at (2.700,-1.640) {$11$};
+\draw[LSgray,thick,densely dotted] (2.200,0.430) -- (2.200,-2.070);
+\draw[thick] (-0.340,0.430) -- (-0.470,0.430) -- (-0.470,-2.070) -- (-0.340,-2.070);
+\draw[thick] (3.040,0.430) -- (3.170,0.430) -- (3.170,-2.070) -- (3.040,-2.070);
+\node[tag,tagA] at (-0.890,0.000) {R1};
+\node[tag,tagB] at (-0.890,-0.820) {R2};
+\node[tag,tagC] at (-0.890,-1.640) {R3};
+\node[font=\small,text=LSred,anchor=west] at (3.90,-0.82) {$R2 \leftarrow R2 - 0.5\,R1$};
+\end{tikzpicture}}%
+\only<4>{\begin{tikzpicture}[scale=0.9,every node/.style={transform shape}]
+\path[use as bounding box] (-1.3,-2.4) rectangle (6.9,0.7);
+\node[cell,] (G-0-0) at (0.000,0.000) {$4$};
+\node[cell,] (G-0-1) at (0.820,0.000) {$2$};
+\node[cell,] (G-0-2) at (1.640,0.000) {$2$};
+\node[cell,dg] (G-1-0) at (0.000,-0.820) {$0$};
+\node[cell,ok] (G-1-1) at (0.820,-0.820) {$4$};
+\node[cell,ok] (G-1-2) at (1.640,-0.820) {$2$};
+\node[cell,] (G-2-0) at (0.000,-1.640) {$2$};
+\node[cell,] (G-2-1) at (0.820,-1.640) {$3$};
+\node[cell,] (G-2-2) at (1.640,-1.640) {$6$};
+\node[cell,] (G-0-b) at (2.700,0.000) {$8$};
+\node[cell,ok] (G-1-b) at (2.700,-0.820) {$6$};
+\node[cell,] (G-2-b) at (2.700,-1.640) {$11$};
+\draw[LSgray,thick,densely dotted] (2.200,0.430) -- (2.200,-2.070);
+\draw[thick] (-0.340,0.430) -- (-0.470,0.430) -- (-0.470,-2.070) -- (-0.340,-2.070);
+\draw[thick] (3.040,0.430) -- (3.170,0.430) -- (3.170,-2.070) -- (3.040,-2.070);
+\node[tag,tagA] at (-0.890,0.000) {R1};
+\node[tag,tagB] at (-0.890,-0.820) {R2};
+\node[tag,tagC] at (-0.890,-1.640) {R3};
+
+\end{tikzpicture}}%
+\only<5>{\begin{tikzpicture}[scale=0.9,every node/.style={transform shape}]
+\path[use as bounding box] (-1.3,-2.4) rectangle (6.9,0.7);
+\node[cell,hl] (G-0-0) at (0.000,0.000) {$4$};
+\node[cell,hl] (G-0-1) at (0.820,0.000) {$2$};
+\node[cell,hl] (G-0-2) at (1.640,0.000) {$2$};
+\node[cell,] (G-1-0) at (0.000,-0.820) {$0$};
+\node[cell,] (G-1-1) at (0.820,-0.820) {$4$};
+\node[cell,] (G-1-2) at (1.640,-0.820) {$2$};
+\node[cell,hlr] (G-2-0) at (0.000,-1.640) {$2$};
+\node[cell,hlr] (G-2-1) at (0.820,-1.640) {$3$};
+\node[cell,hlr] (G-2-2) at (1.640,-1.640) {$6$};
+\node[cell,hl] (G-0-b) at (2.700,0.000) {$8$};
+\node[cell,] (G-1-b) at (2.700,-0.820) {$6$};
+\node[cell,hlr] (G-2-b) at (2.700,-1.640) {$11$};
+\draw[LSgray,thick,densely dotted] (2.200,0.430) -- (2.200,-2.070);
+\draw[thick] (-0.340,0.430) -- (-0.470,0.430) -- (-0.470,-2.070) -- (-0.340,-2.070);
+\draw[thick] (3.040,0.430) -- (3.170,0.430) -- (3.170,-2.070) -- (3.040,-2.070);
+\node[tag,tagA] at (-0.890,0.000) {R1};
+\node[tag,tagB] at (-0.890,-0.820) {R2};
+\node[tag,tagC] at (-0.890,-1.640) {R3};
+\node[font=\small,text=LSred,anchor=west] at (3.90,-1.64) {$R3 \leftarrow R3 - 0.5\,R1$};
+\end{tikzpicture}}%
+\only<6>{\begin{tikzpicture}[scale=0.9,every node/.style={transform shape}]
+\path[use as bounding box] (-1.3,-2.4) rectangle (6.9,0.7);
+\node[cell,] (G-0-0) at (0.000,0.000) {$4$};
+\node[cell,] (G-0-1) at (0.820,0.000) {$2$};
+\node[cell,] (G-0-2) at (1.640,0.000) {$2$};
+\node[cell,dg] (G-1-0) at (0.000,-0.820) {$0$};
+\node[cell,] (G-1-1) at (0.820,-0.820) {$4$};
+\node[cell,] (G-1-2) at (1.640,-0.820) {$2$};
+\node[cell,dg] (G-2-0) at (0.000,-1.640) {$0$};
+\node[cell,] (G-2-1) at (0.820,-1.640) {$2$};
+\node[cell,] (G-2-2) at (1.640,-1.640) {$5$};
+\node[cell,] (G-0-b) at (2.700,0.000) {$8$};
+\node[cell,] (G-1-b) at (2.700,-0.820) {$6$};
+\node[cell,] (G-2-b) at (2.700,-1.640) {$7$};
+\draw[LSgray,thick,densely dotted] (2.200,0.430) -- (2.200,-2.070);
+\draw[thick] (-0.340,0.430) -- (-0.470,0.430) -- (-0.470,-2.070) -- (-0.340,-2.070);
+\draw[thick] (3.040,0.430) -- (3.170,0.430) -- (3.170,-2.070) -- (3.040,-2.070);
+\node[tag,tagA] at (-0.890,0.000) {R1};
+\node[tag,tagB] at (-0.890,-0.820) {R2};
+\node[tag,tagC] at (-0.890,-1.640) {R3};
+
+\end{tikzpicture}}%
+\only<7>{\begin{tikzpicture}[scale=0.9,every node/.style={transform shape}]
+\path[use as bounding box] (-1.3,-2.4) rectangle (6.9,0.7);
+\node[cell,] (G-0-0) at (0.000,0.000) {$4$};
+\node[cell,] (G-0-1) at (0.820,0.000) {$2$};
+\node[cell,] (G-0-2) at (1.640,0.000) {$2$};
+\node[cell,dg] (G-1-0) at (0.000,-0.820) {$0$};
+\node[cell,hl] (G-1-1) at (0.820,-0.820) {$4$};
+\node[cell,] (G-1-2) at (1.640,-0.820) {$2$};
+\node[cell,dg] (G-2-0) at (0.000,-1.640) {$0$};
+\node[cell,ok] (G-2-1) at (0.820,-1.640) {$2$};
+\node[cell,] (G-2-2) at (1.640,-1.640) {$5$};
+\node[cell,] (G-0-b) at (2.700,0.000) {$8$};
+\node[cell,] (G-1-b) at (2.700,-0.820) {$6$};
+\node[cell,] (G-2-b) at (2.700,-1.640) {$7$};
+\draw[LSgray,thick,densely dotted] (2.200,0.430) -- (2.200,-2.070);
+\draw[thick] (-0.340,0.430) -- (-0.470,0.430) -- (-0.470,-2.070) -- (-0.340,-2.070);
+\draw[thick] (3.040,0.430) -- (3.170,0.430) -- (3.170,-2.070) -- (3.040,-2.070);
+\node[tag,tagA] at (-0.890,0.000) {R1};
+\node[tag,tagB] at (-0.890,-0.820) {R2};
+\node[tag,tagC] at (-0.890,-1.640) {R3};
+
+\end{tikzpicture}}%
+\only<8>{\begin{tikzpicture}[scale=0.9,every node/.style={transform shape}]
+\path[use as bounding box] (-1.3,-2.4) rectangle (6.9,0.7);
+\node[cell,] (G-0-0) at (0.000,0.000) {$4$};
+\node[cell,] (G-0-1) at (0.820,0.000) {$2$};
+\node[cell,] (G-0-2) at (1.640,0.000) {$2$};
+\node[cell,dg] (G-1-0) at (0.000,-0.820) {$0$};
+\node[cell,hl] (G-1-1) at (0.820,-0.820) {$4$};
+\node[cell,hl] (G-1-2) at (1.640,-0.820) {$2$};
+\node[cell,dg] (G-2-0) at (0.000,-1.640) {$0$};
+\node[cell,hlr] (G-2-1) at (0.820,-1.640) {$2$};
+\node[cell,hlr] (G-2-2) at (1.640,-1.640) {$5$};
+\node[cell,] (G-0-b) at (2.700,0.000) {$8$};
+\node[cell,hl] (G-1-b) at (2.700,-0.820) {$6$};
+\node[cell,hlr] (G-2-b) at (2.700,-1.640) {$7$};
+\draw[LSgray,thick,densely dotted] (2.200,0.430) -- (2.200,-2.070);
+\draw[thick] (-0.340,0.430) -- (-0.470,0.430) -- (-0.470,-2.070) -- (-0.340,-2.070);
+\draw[thick] (3.040,0.430) -- (3.170,0.430) -- (3.170,-2.070) -- (3.040,-2.070);
+\node[tag,tagA] at (-0.890,0.000) {R1};
+\node[tag,tagB] at (-0.890,-0.820) {R2};
+\node[tag,tagC] at (-0.890,-1.640) {R3};
+\node[font=\small,text=LSred,anchor=west] at (3.90,-1.64) {$R3 \leftarrow R3 - 0.5\,R2$};
+\end{tikzpicture}}%
+\only<9>{\begin{tikzpicture}[scale=0.9,every node/.style={transform shape}]
+\path[use as bounding box] (-1.3,-2.4) rectangle (6.9,0.7);
+\node[cell,] (G-0-0) at (0.000,0.000) {$4$};
+\node[cell,] (G-0-1) at (0.820,0.000) {$2$};
+\node[cell,] (G-0-2) at (1.640,0.000) {$2$};
+\node[cell,dg] (G-1-0) at (0.000,-0.820) {$0$};
+\node[cell,] (G-1-1) at (0.820,-0.820) {$4$};
+\node[cell,] (G-1-2) at (1.640,-0.820) {$2$};
+\node[cell,dg] (G-2-0) at (0.000,-1.640) {$0$};
+\node[cell,dg] (G-2-1) at (0.820,-1.640) {$0$};
+\node[cell,] (G-2-2) at (1.640,-1.640) {$4$};
+\node[cell,] (G-0-b) at (2.700,0.000) {$8$};
+\node[cell,] (G-1-b) at (2.700,-0.820) {$6$};
+\node[cell,] (G-2-b) at (2.700,-1.640) {$4$};
+\draw[LSgray,thick,densely dotted] (2.200,0.430) -- (2.200,-2.070);
+\draw[thick] (-0.340,0.430) -- (-0.470,0.430) -- (-0.470,-2.070) -- (-0.340,-2.070);
+\draw[thick] (3.040,0.430) -- (3.170,0.430) -- (3.170,-2.070) -- (3.040,-2.070);
+\node[tag,tagA] at (-0.890,0.000) {R1};
+\node[tag,tagB] at (-0.890,-0.820) {R2};
+\node[tag,tagC] at (-0.890,-1.640) {R3};
+
+\end{tikzpicture}}%
+\only<10>{\begin{tikzpicture}[scale=0.9,every node/.style={transform shape}]
+\path[use as bounding box] (-1.3,-2.4) rectangle (6.9,0.7);
+\node[cell,] (G-0-0) at (0.000,0.000) {$4$};
+\node[cell,] (G-0-1) at (0.820,0.000) {$2$};
+\node[cell,] (G-0-2) at (1.640,0.000) {$2$};
+\node[cell,dg] (G-1-0) at (0.000,-0.820) {$0$};
+\node[cell,] (G-1-1) at (0.820,-0.820) {$4$};
+\node[cell,] (G-1-2) at (1.640,-0.820) {$2$};
+\node[cell,dg] (G-2-0) at (0.000,-1.640) {$0$};
+\node[cell,dg] (G-2-1) at (0.820,-1.640) {$0$};
+\node[cell,hl] (G-2-2) at (1.640,-1.640) {$4$};
+\node[cell,] (G-0-b) at (2.700,0.000) {$8$};
+\node[cell,] (G-1-b) at (2.700,-0.820) {$6$};
+\node[cell,hl] (G-2-b) at (2.700,-1.640) {$4$};
+\draw[LSgray,thick,densely dotted] (2.200,0.430) -- (2.200,-2.070);
+\draw[thick] (-0.340,0.430) -- (-0.470,0.430) -- (-0.470,-2.070) -- (-0.340,-2.070);
+\draw[thick] (3.040,0.430) -- (3.170,0.430) -- (3.170,-2.070) -- (3.040,-2.070);
+\node[tag,tagA] at (-0.890,0.000) {R1};
+\node[tag,tagB] at (-0.890,-0.820) {R2};
+\node[tag,tagC] at (-0.890,-1.640) {R3};
+\node[font=\small,text=LSteal,anchor=west] at (3.90,-1.64) {$x_3 = 4/4 = \mathbf{1}$};
+\end{tikzpicture}}%
+\only<11>{\begin{tikzpicture}[scale=0.9,every node/.style={transform shape}]
+\path[use as bounding box] (-1.3,-2.4) rectangle (6.9,0.7);
+\node[cell,] (G-0-0) at (0.000,0.000) {$4$};
+\node[cell,] (G-0-1) at (0.820,0.000) {$2$};
+\node[cell,] (G-0-2) at (1.640,0.000) {$2$};
+\node[cell,dg] (G-1-0) at (0.000,-0.820) {$0$};
+\node[cell,hl] (G-1-1) at (0.820,-0.820) {$4$};
+\node[cell,hl] (G-1-2) at (1.640,-0.820) {$2$};
+\node[cell,dg] (G-2-0) at (0.000,-1.640) {$0$};
+\node[cell,dg] (G-2-1) at (0.820,-1.640) {$0$};
+\node[cell,] (G-2-2) at (1.640,-1.640) {$4$};
+\node[cell,] (G-0-b) at (2.700,0.000) {$8$};
+\node[cell,hl] (G-1-b) at (2.700,-0.820) {$6$};
+\node[cell,] (G-2-b) at (2.700,-1.640) {$4$};
+\draw[LSgray,thick,densely dotted] (2.200,0.430) -- (2.200,-2.070);
+\draw[thick] (-0.340,0.430) -- (-0.470,0.430) -- (-0.470,-2.070) -- (-0.340,-2.070);
+\draw[thick] (3.040,0.430) -- (3.170,0.430) -- (3.170,-2.070) -- (3.040,-2.070);
+\node[tag,tagA] at (-0.890,0.000) {R1};
+\node[tag,tagB] at (-0.890,-0.820) {R2};
+\node[tag,tagC] at (-0.890,-1.640) {R3};
+\node[font=\small,text=LSteal,anchor=west] at (3.90,-0.82) {$x_2 = (6 - 2\cdot 1)/4 = \mathbf{1}$};\node[font=\small,text=LSgray,anchor=west] at (3.90,-1.64) {$x_3 = 1$};
+\end{tikzpicture}}%
+\only<12>{\begin{tikzpicture}[scale=0.9,every node/.style={transform shape}]
+\path[use as bounding box] (-1.3,-2.4) rectangle (6.9,0.7);
+\node[cell,hl] (G-0-0) at (0.000,0.000) {$4$};
+\node[cell,hl] (G-0-1) at (0.820,0.000) {$2$};
+\node[cell,hl] (G-0-2) at (1.640,0.000) {$2$};
+\node[cell,dg] (G-1-0) at (0.000,-0.820) {$0$};
+\node[cell,] (G-1-1) at (0.820,-0.820) {$4$};
+\node[cell,] (G-1-2) at (1.640,-0.820) {$2$};
+\node[cell,dg] (G-2-0) at (0.000,-1.640) {$0$};
+\node[cell,dg] (G-2-1) at (0.820,-1.640) {$0$};
+\node[cell,] (G-2-2) at (1.640,-1.640) {$4$};
+\node[cell,hl] (G-0-b) at (2.700,0.000) {$8$};
+\node[cell,] (G-1-b) at (2.700,-0.820) {$6$};
+\node[cell,] (G-2-b) at (2.700,-1.640) {$4$};
+\draw[LSgray,thick,densely dotted] (2.200,0.430) -- (2.200,-2.070);
+\draw[thick] (-0.340,0.430) -- (-0.470,0.430) -- (-0.470,-2.070) -- (-0.340,-2.070);
+\draw[thick] (3.040,0.430) -- (3.170,0.430) -- (3.170,-2.070) -- (3.040,-2.070);
+\node[tag,tagA] at (-0.890,0.000) {R1};
+\node[tag,tagB] at (-0.890,-0.820) {R2};
+\node[tag,tagC] at (-0.890,-1.640) {R3};
+\node[font=\small,text=LSteal,anchor=west] at (3.90,0.00) {$x_1 = (8-2-2)/4 = \mathbf{1}$};\node[font=\small,text=LSgray,anchor=west] at (3.90,-0.82) {$x_2 = 1$};\node[font=\small,text=LSgray,anchor=west] at (3.90,-1.64) {$x_3 = 1$};
+\end{tikzpicture}}%
+
+\column{0.45\textwidth}
+\begin{overlayarea}{\linewidth}{5.6cm}
+\only<1>{\textbf{Gauss elimination}-এর লক্ষ্য: $[A \mid b]$-কে উপরের ত্রিভুজ (upper triangular) বানানো, তারপর নিচ থেকে উপরে একটা একটা unknown বের করা।\par\vspace{0.1cm} এটাই স্কুলের সমীকরণ solve, শুধু নিয়ম মেনে।}
+\only<2>{\textbf{ধাপ ১ — pivot বাছাই (partial pivoting):} column 1-এ সবচেয়ে বড় $|a_{i1}|$ খুঁজি। $4 > 2, 2$, তাই R1-ই pivot। swap লাগবে না।\par\vspace{0.1cm}{\small (বড় pivot বাছলে rounding error কম বাড়ে। আমাদের code প্রতিটা ধাপে এটা করে।)}}
+\only<3>{\textbf{multiplier} $m_{21} = \dfrac{a_{21}}{a_{11}} = \dfrac{2}{4} = 0.5$\par\vspace{0.1cm} R2 থেকে R1-এর $0.5$ গুণ বাদ দিলে $a_{21}$ শূন্য হবে।}
+\only<4>{R2 $= (2, 5, 3 \mid 10) - 0.5\,(4, 2, 2 \mid 8) = (0, 4, 2 \mid 6)$\par\vspace{0.1cm} $a_{21}$ এখন $0$ \cmark}
+\only<5>{$m_{31} = \dfrac{2}{4} = 0.5$\par R3 $= (2, 3, 6 \mid 11) - 0.5\,(4, 2, 2 \mid 8)$}
+\only<6>{R3 $= (0, 2, 5 \mid 7)$।\; column 1-এ pivot-এর নিচে সব শূন্য \cmark}
+\only<7>{\textbf{ধাপ ২ — আবার pivot বাছাই:} column 2-তে row 2 আর 3-এর মধ্যে সবচেয়ে বড়: $4 > 2$। R2-ই pivot, swap নেই।}
+\only<8>{$m_{32} = \dfrac{2}{4} = 0.5$\par R3 $= (0, 2, 5 \mid 7) - 0.5\,(0, 4, 2 \mid 6) = (0, 0, 4 \mid 4)$}
+\only<9>{\textbf{Forward elimination শেষ।} matrix এখন upper triangular — diagonal-এর নিচে সব শূন্য।\par\vspace{0.1cm} মোট কাজ: মোটামুটি $\tfrac{2}{3}n^3$ গুণ-যোগ।}
+\only<10>{\textbf{Back substitution} — নিচ থেকে শুরু। শেষ row-এ একটাই unknown:\par $4x_3 = 4 \Rightarrow x_3 = 1$}
+\only<11>{row 2: $4x_2 + 2x_3 = 6$। $x_3 = 1$ বসাই:\par $x_2 = (6 - 2)/4 = 1$}
+\only<12>{row 1: $4x_1 + 2x_2 + 2x_3 = 8$\par $x_1 = (8 - 2 - 2)/4 = 1$\par\vspace{0.15cm} \gr{উত্তর $x = (1, 1, 1)$} \cmark\par\vspace{0.1cm}{\small benchmark: 596টায় চালানো গেছে (n $\le$ 2000), 593টা solve — 99.5\%।}}
+\end{overlayarea}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Direct ২. Gauss-Jordan}
+\begin{columns}[c]
+\column{0.53\textwidth}\centering
+\only<1>{\begin{tikzpicture}[scale=0.9,every node/.style={transform shape}]
+\path[use as bounding box] (-1.3,-2.4) rectangle (6.9,0.7);
+\node[cell,] (G-0-0) at (0.000,0.000) {$4$};
+\node[cell,] (G-0-1) at (0.820,0.000) {$2$};
+\node[cell,] (G-0-2) at (1.640,0.000) {$2$};
+\node[cell,] (G-1-0) at (0.000,-0.820) {$2$};
+\node[cell,] (G-1-1) at (0.820,-0.820) {$5$};
+\node[cell,] (G-1-2) at (1.640,-0.820) {$3$};
+\node[cell,] (G-2-0) at (0.000,-1.640) {$2$};
+\node[cell,] (G-2-1) at (0.820,-1.640) {$3$};
+\node[cell,] (G-2-2) at (1.640,-1.640) {$6$};
+\node[cell,] (G-0-b) at (2.700,0.000) {$8$};
+\node[cell,] (G-1-b) at (2.700,-0.820) {$10$};
+\node[cell,] (G-2-b) at (2.700,-1.640) {$11$};
+\draw[LSgray,thick,densely dotted] (2.200,0.430) -- (2.200,-2.070);
+\draw[thick] (-0.340,0.430) -- (-0.470,0.430) -- (-0.470,-2.070) -- (-0.340,-2.070);
+\draw[thick] (3.040,0.430) -- (3.170,0.430) -- (3.170,-2.070) -- (3.040,-2.070);
+\node[tag,tagA] at (-0.890,0.000) {R1};
+\node[tag,tagB] at (-0.890,-0.820) {R2};
+\node[tag,tagC] at (-0.890,-1.640) {R3};
+
+\end{tikzpicture}}%
+\only<2>{\begin{tikzpicture}[scale=0.9,every node/.style={transform shape}]
+\path[use as bounding box] (-1.3,-2.4) rectangle (6.9,0.7);
+\node[cell,hl] (G-0-0) at (0.000,0.000) {$1$};
+\node[cell,hl] (G-0-1) at (0.820,0.000) {$0.5$};
+\node[cell,hl] (G-0-2) at (1.640,0.000) {$0.5$};
+\node[cell,] (G-1-0) at (0.000,-0.820) {$2$};
+\node[cell,] (G-1-1) at (0.820,-0.820) {$5$};
+\node[cell,] (G-1-2) at (1.640,-0.820) {$3$};
+\node[cell,] (G-2-0) at (0.000,-1.640) {$2$};
+\node[cell,] (G-2-1) at (0.820,-1.640) {$3$};
+\node[cell,] (G-2-2) at (1.640,-1.640) {$6$};
+\node[cell,hl] (G-0-b) at (2.700,0.000) {$2$};
+\node[cell,] (G-1-b) at (2.700,-0.820) {$10$};
+\node[cell,] (G-2-b) at (2.700,-1.640) {$11$};
+\draw[LSgray,thick,densely dotted] (2.200,0.430) -- (2.200,-2.070);
+\draw[thick] (-0.340,0.430) -- (-0.470,0.430) -- (-0.470,-2.070) -- (-0.340,-2.070);
+\draw[thick] (3.040,0.430) -- (3.170,0.430) -- (3.170,-2.070) -- (3.040,-2.070);
+\node[tag,tagA] at (-0.890,0.000) {R1};
+\node[tag,tagB] at (-0.890,-0.820) {R2};
+\node[tag,tagC] at (-0.890,-1.640) {R3};
+\node[font=\small,text=LSred,anchor=west] at (3.90,0.00) {$R1 \leftarrow R1 / 4$};
+\end{tikzpicture}}%
+\only<3>{\begin{tikzpicture}[scale=0.9,every node/.style={transform shape}]
+\path[use as bounding box] (-1.3,-2.4) rectangle (6.9,0.7);
+\node[cell,] (G-0-0) at (0.000,0.000) {$1$};
+\node[cell,] (G-0-1) at (0.820,0.000) {$0.5$};
+\node[cell,] (G-0-2) at (1.640,0.000) {$0.5$};
+\node[cell,dg] (G-1-0) at (0.000,-0.820) {$0$};
+\node[cell,] (G-1-1) at (0.820,-0.820) {$4$};
+\node[cell,] (G-1-2) at (1.640,-0.820) {$2$};
+\node[cell,dg] (G-2-0) at (0.000,-1.640) {$0$};
+\node[cell,] (G-2-1) at (0.820,-1.640) {$2$};
+\node[cell,] (G-2-2) at (1.640,-1.640) {$5$};
+\node[cell,] (G-0-b) at (2.700,0.000) {$2$};
+\node[cell,] (G-1-b) at (2.700,-0.820) {$6$};
+\node[cell,] (G-2-b) at (2.700,-1.640) {$7$};
+\draw[LSgray,thick,densely dotted] (2.200,0.430) -- (2.200,-2.070);
+\draw[thick] (-0.340,0.430) -- (-0.470,0.430) -- (-0.470,-2.070) -- (-0.340,-2.070);
+\draw[thick] (3.040,0.430) -- (3.170,0.430) -- (3.170,-2.070) -- (3.040,-2.070);
+\node[tag,tagA] at (-0.890,0.000) {R1};
+\node[tag,tagB] at (-0.890,-0.820) {R2};
+\node[tag,tagC] at (-0.890,-1.640) {R3};
+\node[font=\small,text=LSred,anchor=west] at (3.90,-0.82) {$R2 \leftarrow R2 - 2R1$};\node[font=\small,text=LSred,anchor=west] at (3.90,-1.64) {$R3 \leftarrow R3 - 2R1$};
+\end{tikzpicture}}%
+\only<4>{\begin{tikzpicture}[scale=0.9,every node/.style={transform shape}]
+\path[use as bounding box] (-1.3,-2.4) rectangle (6.9,0.7);
+\node[cell,] (G-0-0) at (0.000,0.000) {$1$};
+\node[cell,] (G-0-1) at (0.820,0.000) {$0.5$};
+\node[cell,] (G-0-2) at (1.640,0.000) {$0.5$};
+\node[cell,dg] (G-1-0) at (0.000,-0.820) {$0$};
+\node[cell,hl] (G-1-1) at (0.820,-0.820) {$1$};
+\node[cell,hl] (G-1-2) at (1.640,-0.820) {$0.5$};
+\node[cell,dg] (G-2-0) at (0.000,-1.640) {$0$};
+\node[cell,] (G-2-1) at (0.820,-1.640) {$2$};
+\node[cell,] (G-2-2) at (1.640,-1.640) {$5$};
+\node[cell,] (G-0-b) at (2.700,0.000) {$2$};
+\node[cell,hl] (G-1-b) at (2.700,-0.820) {$1.5$};
+\node[cell,] (G-2-b) at (2.700,-1.640) {$7$};
+\draw[LSgray,thick,densely dotted] (2.200,0.430) -- (2.200,-2.070);
+\draw[thick] (-0.340,0.430) -- (-0.470,0.430) -- (-0.470,-2.070) -- (-0.340,-2.070);
+\draw[thick] (3.040,0.430) -- (3.170,0.430) -- (3.170,-2.070) -- (3.040,-2.070);
+\node[tag,tagA] at (-0.890,0.000) {R1};
+\node[tag,tagB] at (-0.890,-0.820) {R2};
+\node[tag,tagC] at (-0.890,-1.640) {R3};
+\node[font=\small,text=LSred,anchor=west] at (3.90,-0.82) {$R2 \leftarrow R2 / 4$};
+\end{tikzpicture}}%
+\only<5>{\begin{tikzpicture}[scale=0.9,every node/.style={transform shape}]
+\path[use as bounding box] (-1.3,-2.4) rectangle (6.9,0.7);
+\node[cell,] (G-0-0) at (0.000,0.000) {$1$};
+\node[cell,dg] (G-0-1) at (0.820,0.000) {$0$};
+\node[cell,] (G-0-2) at (1.640,0.000) {$0.25$};
+\node[cell,dg] (G-1-0) at (0.000,-0.820) {$0$};
+\node[cell,] (G-1-1) at (0.820,-0.820) {$1$};
+\node[cell,] (G-1-2) at (1.640,-0.820) {$0.5$};
+\node[cell,dg] (G-2-0) at (0.000,-1.640) {$0$};
+\node[cell,dg] (G-2-1) at (0.820,-1.640) {$0$};
+\node[cell,] (G-2-2) at (1.640,-1.640) {$4$};
+\node[cell,] (G-0-b) at (2.700,0.000) {$1.25$};
+\node[cell,] (G-1-b) at (2.700,-0.820) {$1.5$};
+\node[cell,] (G-2-b) at (2.700,-1.640) {$4$};
+\draw[LSgray,thick,densely dotted] (2.200,0.430) -- (2.200,-2.070);
+\draw[thick] (-0.340,0.430) -- (-0.470,0.430) -- (-0.470,-2.070) -- (-0.340,-2.070);
+\draw[thick] (3.040,0.430) -- (3.170,0.430) -- (3.170,-2.070) -- (3.040,-2.070);
+\node[tag,tagA] at (-0.890,0.000) {R1};
+\node[tag,tagB] at (-0.890,-0.820) {R2};
+\node[tag,tagC] at (-0.890,-1.640) {R3};
+\node[font=\small,text=LSred,anchor=west] at (3.90,0.00) {$R1 \leftarrow R1 - 0.5R2$};\node[font=\small,text=LSred,anchor=west] at (3.90,-1.64) {$R3 \leftarrow R3 - 2R2$};
+\end{tikzpicture}}%
+\only<6>{\begin{tikzpicture}[scale=0.9,every node/.style={transform shape}]
+\path[use as bounding box] (-1.3,-2.4) rectangle (6.9,0.7);
+\node[cell,] (G-0-0) at (0.000,0.000) {$1$};
+\node[cell,dg] (G-0-1) at (0.820,0.000) {$0$};
+\node[cell,] (G-0-2) at (1.640,0.000) {$0.25$};
+\node[cell,dg] (G-1-0) at (0.000,-0.820) {$0$};
+\node[cell,] (G-1-1) at (0.820,-0.820) {$1$};
+\node[cell,] (G-1-2) at (1.640,-0.820) {$0.5$};
+\node[cell,dg] (G-2-0) at (0.000,-1.640) {$0$};
+\node[cell,dg] (G-2-1) at (0.820,-1.640) {$0$};
+\node[cell,hl] (G-2-2) at (1.640,-1.640) {$1$};
+\node[cell,] (G-0-b) at (2.700,0.000) {$1.25$};
+\node[cell,] (G-1-b) at (2.700,-0.820) {$1.5$};
+\node[cell,hl] (G-2-b) at (2.700,-1.640) {$1$};
+\draw[LSgray,thick,densely dotted] (2.200,0.430) -- (2.200,-2.070);
+\draw[thick] (-0.340,0.430) -- (-0.470,0.430) -- (-0.470,-2.070) -- (-0.340,-2.070);
+\draw[thick] (3.040,0.430) -- (3.170,0.430) -- (3.170,-2.070) -- (3.040,-2.070);
+\node[tag,tagA] at (-0.890,0.000) {R1};
+\node[tag,tagB] at (-0.890,-0.820) {R2};
+\node[tag,tagC] at (-0.890,-1.640) {R3};
+\node[font=\small,text=LSred,anchor=west] at (3.90,-1.64) {$R3 \leftarrow R3 / 4$};
+\end{tikzpicture}}%
+\only<7>{\begin{tikzpicture}[scale=0.9,every node/.style={transform shape}]
+\path[use as bounding box] (-1.3,-2.4) rectangle (6.9,0.7);
+\node[cell,dg] (G-0-0) at (0.000,0.000) {$1$};
+\node[cell,ok] (G-0-1) at (0.820,0.000) {$0$};
+\node[cell,ok] (G-0-2) at (1.640,0.000) {$0$};
+\node[cell,ok] (G-1-0) at (0.000,-0.820) {$0$};
+\node[cell,dg] (G-1-1) at (0.820,-0.820) {$1$};
+\node[cell,ok] (G-1-2) at (1.640,-0.820) {$0$};
+\node[cell,ok] (G-2-0) at (0.000,-1.640) {$0$};
+\node[cell,ok] (G-2-1) at (0.820,-1.640) {$0$};
+\node[cell,dg] (G-2-2) at (1.640,-1.640) {$1$};
+\node[cell,] (G-0-b) at (2.700,0.000) {$1$};
+\node[cell,] (G-1-b) at (2.700,-0.820) {$1$};
+\node[cell,] (G-2-b) at (2.700,-1.640) {$1$};
+\draw[LSgray,thick,densely dotted] (2.200,0.430) -- (2.200,-2.070);
+\draw[thick] (-0.340,0.430) -- (-0.470,0.430) -- (-0.470,-2.070) -- (-0.340,-2.070);
+\draw[thick] (3.040,0.430) -- (3.170,0.430) -- (3.170,-2.070) -- (3.040,-2.070);
+\node[tag,tagA] at (-0.890,0.000) {R1};
+\node[tag,tagB] at (-0.890,-0.820) {R2};
+\node[tag,tagC] at (-0.890,-1.640) {R3};
+\node[font=\small,text=LSred,anchor=west] at (3.90,0.00) {$R1 \leftarrow R1 - 0.25R3$};\node[font=\small,text=LSred,anchor=west] at (3.90,-0.82) {$R2 \leftarrow R2 - 0.5R3$};
+\end{tikzpicture}}%
+
+\column{0.45\textwidth}
+\begin{overlayarea}{\linewidth}{5.6cm}
+\only<1>{\textbf{Gauss-Jordan:} Gauss elimination-এর মতোই, কিন্তু pivot-এর \emph{উপরের} entry-ও শূন্য করে, আর pivot-কে 1 বানায়। শেষে বামে identity, ডানে সরাসরি উত্তর।\par\vspace{0.1cm}{\small প্রতিটা ধাপ: pivot বাছাই $\rightarrow$ pivot row-কে pivot দিয়ে ভাগ $\rightarrow$ বাকি সব row থেকে বাদ।}}
+\only<2>{\textbf{k = 1:} pivot $4$ (column-এ সবচেয়ে বড়)। R1-কে 4 দিয়ে ভাগ:\par $(1, 0.5, 0.5 \mid 2)$}
+\only<3>{R2 আর R3 থেকে R1-এর 2 গুণ বাদ দিই। column 1-এ এখন $(1, 0, 0)$ \cmark}
+\only<4>{\textbf{k = 2:} pivot $4$ ($4 > 2$, swap নেই)। R2-কে 4 দিয়ে ভাগ: $(0, 1, 0.5 \mid 1.5)$}
+\only<5>{এবার \textbf{উপরের} R1 থেকেও বাদ দিই (Gauss elimination এটা করে না)। column 2-তে এখন $(0, 1, 0)$ \cmark}
+\only<6>{\textbf{k = 3:} R3-কে 4 দিয়ে ভাগ: $(0, 0, 1 \mid 1)$}
+\only<7>{উপরের দুই row থেকে R3 বাদ। বামে \textbf{identity}, ডানে সরাসরি \gr{$x = (1, 1, 1)$} \cmark\par\vspace{0.15cm}{\small back substitution লাগল না, কিন্তু কাজ বেশি ($\approx n^3$, Gauss-এর $\tfrac{2}{3}n^3$-এর বদলে)। benchmark-এ conditional success 90.4\% — Gauss elimination-এর 99.5\%-এর চেয়ে কম, 57টা ``inaccurate''।}}
+\end{overlayarea}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Direct ৩. LU decomposition: $L$ আর $U$ ধীরে ধীরে তৈরি}
+\begin{columns}[c]
+\column{0.5\textwidth}\centering
+\only<1>{\begin{tikzpicture}[scale=1.0,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-2.8) rectangle (6.3,1.0);
+\node[cell,] (L-0-0) at (0.000,0.000) {$1$};
+\node[cell,] (L-0-1) at (0.780,0.000) {};
+\node[cell,] (L-0-2) at (1.560,0.000) {};
+\node[cell,dim] (L-1-0) at (0.000,-0.780) {$?$};
+\node[cell,] (L-1-1) at (0.780,-0.780) {$1$};
+\node[cell,] (L-1-2) at (1.560,-0.780) {};
+\node[cell,dim] (L-2-0) at (0.000,-1.560) {$?$};
+\node[cell,dim] (L-2-1) at (0.780,-1.560) {$?$};
+\node[cell,] (L-2-2) at (1.560,-1.560) {$1$};
+\draw[thick] (-0.320,0.410) -- (-0.450,0.410) -- (-0.450,-1.970) -- (-0.320,-1.970);
+\draw[thick] (1.880,0.410) -- (2.010,0.410) -- (2.010,-1.970) -- (1.880,-1.970);
+\node[cell,] (U-0-0) at (3.600,0.000) {$4$};
+\node[cell,] (U-0-1) at (4.380,0.000) {$2$};
+\node[cell,] (U-0-2) at (5.160,0.000) {$2$};
+\node[cell,] (U-1-0) at (3.600,-0.780) {$2$};
+\node[cell,] (U-1-1) at (4.380,-0.780) {$5$};
+\node[cell,] (U-1-2) at (5.160,-0.780) {$3$};
+\node[cell,] (U-2-0) at (3.600,-1.560) {$2$};
+\node[cell,] (U-2-1) at (4.380,-1.560) {$3$};
+\node[cell,] (U-2-2) at (5.160,-1.560) {$6$};
+\draw[thick] (3.280,0.410) -- (3.150,0.410) -- (3.150,-1.970) -- (3.280,-1.970);
+\draw[thick] (5.480,0.410) -- (5.610,0.410) -- (5.610,-1.970) -- (5.480,-1.970);
+\node[font=\small\bfseries,text=LSteal] at (0.78,0.75) {$L$};\node[font=\small\bfseries,text=LSgold] at (4.38,0.75) {$U$};\node at (2.75,-0.78) {\Large$\cdot$};
+
+\end{tikzpicture}}%
+\only<2>{\begin{tikzpicture}[scale=1.0,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-2.8) rectangle (6.3,1.0);
+\node[cell,] (L-0-0) at (0.000,0.000) {$1$};
+\node[cell,] (L-0-1) at (0.780,0.000) {};
+\node[cell,] (L-0-2) at (1.560,0.000) {};
+\node[cell,dim] (L-1-0) at (0.000,-0.780) {$?$};
+\node[cell,] (L-1-1) at (0.780,-0.780) {$1$};
+\node[cell,] (L-1-2) at (1.560,-0.780) {};
+\node[cell,dim] (L-2-0) at (0.000,-1.560) {$?$};
+\node[cell,dim] (L-2-1) at (0.780,-1.560) {$?$};
+\node[cell,] (L-2-2) at (1.560,-1.560) {$1$};
+\draw[thick] (-0.320,0.410) -- (-0.450,0.410) -- (-0.450,-1.970) -- (-0.320,-1.970);
+\draw[thick] (1.880,0.410) -- (2.010,0.410) -- (2.010,-1.970) -- (1.880,-1.970);
+\node[cell,hl] (U-0-0) at (3.600,0.000) {$4$};
+\node[cell,] (U-0-1) at (4.380,0.000) {$2$};
+\node[cell,] (U-0-2) at (5.160,0.000) {$2$};
+\node[cell,ok] (U-1-0) at (3.600,-0.780) {$2$};
+\node[cell,] (U-1-1) at (4.380,-0.780) {$5$};
+\node[cell,] (U-1-2) at (5.160,-0.780) {$3$};
+\node[cell,ok] (U-2-0) at (3.600,-1.560) {$2$};
+\node[cell,] (U-2-1) at (4.380,-1.560) {$3$};
+\node[cell,] (U-2-2) at (5.160,-1.560) {$6$};
+\draw[thick] (3.280,0.410) -- (3.150,0.410) -- (3.150,-1.970) -- (3.280,-1.970);
+\draw[thick] (5.480,0.410) -- (5.610,0.410) -- (5.610,-1.970) -- (5.480,-1.970);
+\node[font=\small\bfseries,text=LSteal] at (0.78,0.75) {$L$};\node[font=\small\bfseries,text=LSgold] at (4.38,0.75) {$U$};\node at (2.75,-0.78) {\Large$\cdot$};
+
+\end{tikzpicture}}%
+\only<3>{\begin{tikzpicture}[scale=1.0,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-2.8) rectangle (6.3,1.0);
+\node[cell,] (L-0-0) at (0.000,0.000) {$1$};
+\node[cell,] (L-0-1) at (0.780,0.000) {};
+\node[cell,] (L-0-2) at (1.560,0.000) {};
+\node[cell,hl] (L-1-0) at (0.000,-0.780) {$0.5$};
+\node[cell,] (L-1-1) at (0.780,-0.780) {$1$};
+\node[cell,] (L-1-2) at (1.560,-0.780) {};
+\node[cell,dim] (L-2-0) at (0.000,-1.560) {$?$};
+\node[cell,dim] (L-2-1) at (0.780,-1.560) {$?$};
+\node[cell,] (L-2-2) at (1.560,-1.560) {$1$};
+\draw[thick] (-0.320,0.410) -- (-0.450,0.410) -- (-0.450,-1.970) -- (-0.320,-1.970);
+\draw[thick] (1.880,0.410) -- (2.010,0.410) -- (2.010,-1.970) -- (1.880,-1.970);
+\node[cell,] (U-0-0) at (3.600,0.000) {$4$};
+\node[cell,] (U-0-1) at (4.380,0.000) {$2$};
+\node[cell,] (U-0-2) at (5.160,0.000) {$2$};
+\node[cell,dg] (U-1-0) at (3.600,-0.780) {$0$};
+\node[cell,ok] (U-1-1) at (4.380,-0.780) {$4$};
+\node[cell,ok] (U-1-2) at (5.160,-0.780) {$2$};
+\node[cell,] (U-2-0) at (3.600,-1.560) {$2$};
+\node[cell,] (U-2-1) at (4.380,-1.560) {$3$};
+\node[cell,] (U-2-2) at (5.160,-1.560) {$6$};
+\draw[thick] (3.280,0.410) -- (3.150,0.410) -- (3.150,-1.970) -- (3.280,-1.970);
+\draw[thick] (5.480,0.410) -- (5.610,0.410) -- (5.610,-1.970) -- (5.480,-1.970);
+\node[font=\small\bfseries,text=LSteal] at (0.78,0.75) {$L$};\node[font=\small\bfseries,text=LSgold] at (4.38,0.75) {$U$};\node at (2.75,-0.78) {\Large$\cdot$};
+
+\end{tikzpicture}}%
+\only<4>{\begin{tikzpicture}[scale=1.0,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-2.8) rectangle (6.3,1.0);
+\node[cell,] (L-0-0) at (0.000,0.000) {$1$};
+\node[cell,] (L-0-1) at (0.780,0.000) {};
+\node[cell,] (L-0-2) at (1.560,0.000) {};
+\node[cell,] (L-1-0) at (0.000,-0.780) {$0.5$};
+\node[cell,] (L-1-1) at (0.780,-0.780) {$1$};
+\node[cell,] (L-1-2) at (1.560,-0.780) {};
+\node[cell,hl] (L-2-0) at (0.000,-1.560) {$0.5$};
+\node[cell,dim] (L-2-1) at (0.780,-1.560) {$?$};
+\node[cell,] (L-2-2) at (1.560,-1.560) {$1$};
+\draw[thick] (-0.320,0.410) -- (-0.450,0.410) -- (-0.450,-1.970) -- (-0.320,-1.970);
+\draw[thick] (1.880,0.410) -- (2.010,0.410) -- (2.010,-1.970) -- (1.880,-1.970);
+\node[cell,] (U-0-0) at (3.600,0.000) {$4$};
+\node[cell,] (U-0-1) at (4.380,0.000) {$2$};
+\node[cell,] (U-0-2) at (5.160,0.000) {$2$};
+\node[cell,dg] (U-1-0) at (3.600,-0.780) {$0$};
+\node[cell,] (U-1-1) at (4.380,-0.780) {$4$};
+\node[cell,] (U-1-2) at (5.160,-0.780) {$2$};
+\node[cell,dg] (U-2-0) at (3.600,-1.560) {$0$};
+\node[cell,ok] (U-2-1) at (4.380,-1.560) {$2$};
+\node[cell,ok] (U-2-2) at (5.160,-1.560) {$5$};
+\draw[thick] (3.280,0.410) -- (3.150,0.410) -- (3.150,-1.970) -- (3.280,-1.970);
+\draw[thick] (5.480,0.410) -- (5.610,0.410) -- (5.610,-1.970) -- (5.480,-1.970);
+\node[font=\small\bfseries,text=LSteal] at (0.78,0.75) {$L$};\node[font=\small\bfseries,text=LSgold] at (4.38,0.75) {$U$};\node at (2.75,-0.78) {\Large$\cdot$};
+
+\end{tikzpicture}}%
+\only<5>{\begin{tikzpicture}[scale=1.0,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-2.8) rectangle (6.3,1.0);
+\node[cell,] (L-0-0) at (0.000,0.000) {$1$};
+\node[cell,] (L-0-1) at (0.780,0.000) {};
+\node[cell,] (L-0-2) at (1.560,0.000) {};
+\node[cell,] (L-1-0) at (0.000,-0.780) {$0.5$};
+\node[cell,] (L-1-1) at (0.780,-0.780) {$1$};
+\node[cell,] (L-1-2) at (1.560,-0.780) {};
+\node[cell,] (L-2-0) at (0.000,-1.560) {$0.5$};
+\node[cell,hl] (L-2-1) at (0.780,-1.560) {$0.5$};
+\node[cell,] (L-2-2) at (1.560,-1.560) {$1$};
+\draw[thick] (-0.320,0.410) -- (-0.450,0.410) -- (-0.450,-1.970) -- (-0.320,-1.970);
+\draw[thick] (1.880,0.410) -- (2.010,0.410) -- (2.010,-1.970) -- (1.880,-1.970);
+\node[cell,] (U-0-0) at (3.600,0.000) {$4$};
+\node[cell,] (U-0-1) at (4.380,0.000) {$2$};
+\node[cell,] (U-0-2) at (5.160,0.000) {$2$};
+\node[cell,dg] (U-1-0) at (3.600,-0.780) {$0$};
+\node[cell,] (U-1-1) at (4.380,-0.780) {$4$};
+\node[cell,] (U-1-2) at (5.160,-0.780) {$2$};
+\node[cell,dg] (U-2-0) at (3.600,-1.560) {$0$};
+\node[cell,dg] (U-2-1) at (4.380,-1.560) {$0$};
+\node[cell,ok] (U-2-2) at (5.160,-1.560) {$4$};
+\draw[thick] (3.280,0.410) -- (3.150,0.410) -- (3.150,-1.970) -- (3.280,-1.970);
+\draw[thick] (5.480,0.410) -- (5.610,0.410) -- (5.610,-1.970) -- (5.480,-1.970);
+\node[font=\small\bfseries,text=LSteal] at (0.78,0.75) {$L$};\node[font=\small\bfseries,text=LSgold] at (4.38,0.75) {$U$};\node at (2.75,-0.78) {\Large$\cdot$};
+
+\end{tikzpicture}}%
+\only<6>{\begin{tikzpicture}[scale=1.0,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-2.8) rectangle (6.3,1.0);
+\node[cell,] (L-0-0) at (0.000,0.000) {$1$};
+\node[cell,] (L-0-1) at (0.780,0.000) {};
+\node[cell,] (L-0-2) at (1.560,0.000) {};
+\node[cell,ok] (L-1-0) at (0.000,-0.780) {$0.5$};
+\node[cell,] (L-1-1) at (0.780,-0.780) {$1$};
+\node[cell,] (L-1-2) at (1.560,-0.780) {};
+\node[cell,ok] (L-2-0) at (0.000,-1.560) {$0.5$};
+\node[cell,ok] (L-2-1) at (0.780,-1.560) {$0.5$};
+\node[cell,] (L-2-2) at (1.560,-1.560) {$1$};
+\draw[thick] (-0.320,0.410) -- (-0.450,0.410) -- (-0.450,-1.970) -- (-0.320,-1.970);
+\draw[thick] (1.880,0.410) -- (2.010,0.410) -- (2.010,-1.970) -- (1.880,-1.970);
+\node[cell,dg] (U-0-0) at (3.600,0.000) {$4$};
+\node[cell,] (U-0-1) at (4.380,0.000) {$2$};
+\node[cell,] (U-0-2) at (5.160,0.000) {$2$};
+\node[cell,] (U-1-0) at (3.600,-0.780) {$0$};
+\node[cell,dg] (U-1-1) at (4.380,-0.780) {$4$};
+\node[cell,] (U-1-2) at (5.160,-0.780) {$2$};
+\node[cell,] (U-2-0) at (3.600,-1.560) {$0$};
+\node[cell,] (U-2-1) at (4.380,-1.560) {$0$};
+\node[cell,dg] (U-2-2) at (5.160,-1.560) {$4$};
+\draw[thick] (3.280,0.410) -- (3.150,0.410) -- (3.150,-1.970) -- (3.280,-1.970);
+\draw[thick] (5.480,0.410) -- (5.610,0.410) -- (5.610,-1.970) -- (5.480,-1.970);
+\node[font=\small\bfseries,text=LSteal] at (0.78,0.75) {$L$};\node[font=\small\bfseries,text=LSgold] at (4.38,0.75) {$U$};\node at (2.75,-0.78) {\Large$\cdot$};
+
+\end{tikzpicture}}%
+\only<7>{\begin{tikzpicture}[scale=1.0,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-2.8) rectangle (6.3,1.0);
+\node[cell,hl] (L-0-0) at (0.000,0.000) {$1$};
+\node[cell,] (L-0-1) at (0.780,0.000) {};
+\node[cell,] (L-0-2) at (1.560,0.000) {};
+\node[cell,] (L-1-0) at (0.000,-0.780) {$0.5$};
+\node[cell,] (L-1-1) at (0.780,-0.780) {$1$};
+\node[cell,] (L-1-2) at (1.560,-0.780) {};
+\node[cell,] (L-2-0) at (0.000,-1.560) {$0.5$};
+\node[cell,] (L-2-1) at (0.780,-1.560) {$0.5$};
+\node[cell,] (L-2-2) at (1.560,-1.560) {$1$};
+\draw[thick] (-0.320,0.410) -- (-0.450,0.410) -- (-0.450,-1.970) -- (-0.320,-1.970);
+\draw[thick] (1.880,0.410) -- (2.010,0.410) -- (2.010,-1.970) -- (1.880,-1.970);
+\node[cell,] (U-0-0) at (3.600,0.000) {$4$};
+\node[cell,] (U-0-1) at (4.380,0.000) {$2$};
+\node[cell,] (U-0-2) at (5.160,0.000) {$2$};
+\node[cell,] (U-1-0) at (3.600,-0.780) {$0$};
+\node[cell,] (U-1-1) at (4.380,-0.780) {$4$};
+\node[cell,] (U-1-2) at (5.160,-0.780) {$2$};
+\node[cell,] (U-2-0) at (3.600,-1.560) {$0$};
+\node[cell,] (U-2-1) at (4.380,-1.560) {$0$};
+\node[cell,] (U-2-2) at (5.160,-1.560) {$4$};
+\draw[thick] (3.280,0.410) -- (3.150,0.410) -- (3.150,-1.970) -- (3.280,-1.970);
+\draw[thick] (5.480,0.410) -- (5.610,0.410) -- (5.610,-1.970) -- (5.480,-1.970);
+\node[font=\small\bfseries,text=LSteal] at (0.78,0.75) {$L$};\node[font=\small\bfseries,text=LSgold] at (4.38,0.75) {$U$};\node at (2.75,-0.78) {\Large$\cdot$};
+
+\node[font=\small,anchor=west] at (-0.4,-2.4) {$y = (8,\;?,\;?)$};
+\node[font=\small,anchor=west] at (3.2,-2.4) {$x = (?,\;?,\;?)$};
+\end{tikzpicture}}%
+\only<8>{\begin{tikzpicture}[scale=1.0,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-2.8) rectangle (6.3,1.0);
+\node[cell,] (L-0-0) at (0.000,0.000) {$1$};
+\node[cell,] (L-0-1) at (0.780,0.000) {};
+\node[cell,] (L-0-2) at (1.560,0.000) {};
+\node[cell,hl] (L-1-0) at (0.000,-0.780) {$0.5$};
+\node[cell,hl] (L-1-1) at (0.780,-0.780) {$1$};
+\node[cell,] (L-1-2) at (1.560,-0.780) {};
+\node[cell,] (L-2-0) at (0.000,-1.560) {$0.5$};
+\node[cell,] (L-2-1) at (0.780,-1.560) {$0.5$};
+\node[cell,] (L-2-2) at (1.560,-1.560) {$1$};
+\draw[thick] (-0.320,0.410) -- (-0.450,0.410) -- (-0.450,-1.970) -- (-0.320,-1.970);
+\draw[thick] (1.880,0.410) -- (2.010,0.410) -- (2.010,-1.970) -- (1.880,-1.970);
+\node[cell,] (U-0-0) at (3.600,0.000) {$4$};
+\node[cell,] (U-0-1) at (4.380,0.000) {$2$};
+\node[cell,] (U-0-2) at (5.160,0.000) {$2$};
+\node[cell,] (U-1-0) at (3.600,-0.780) {$0$};
+\node[cell,] (U-1-1) at (4.380,-0.780) {$4$};
+\node[cell,] (U-1-2) at (5.160,-0.780) {$2$};
+\node[cell,] (U-2-0) at (3.600,-1.560) {$0$};
+\node[cell,] (U-2-1) at (4.380,-1.560) {$0$};
+\node[cell,] (U-2-2) at (5.160,-1.560) {$4$};
+\draw[thick] (3.280,0.410) -- (3.150,0.410) -- (3.150,-1.970) -- (3.280,-1.970);
+\draw[thick] (5.480,0.410) -- (5.610,0.410) -- (5.610,-1.970) -- (5.480,-1.970);
+\node[font=\small\bfseries,text=LSteal] at (0.78,0.75) {$L$};\node[font=\small\bfseries,text=LSgold] at (4.38,0.75) {$U$};\node at (2.75,-0.78) {\Large$\cdot$};
+
+\node[font=\small,anchor=west] at (-0.4,-2.4) {$y = (8,\;6,\;?)$};
+\node[font=\small,anchor=west] at (3.2,-2.4) {$x = (?,\;?,\;?)$};
+\end{tikzpicture}}%
+\only<9>{\begin{tikzpicture}[scale=1.0,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-2.8) rectangle (6.3,1.0);
+\node[cell,] (L-0-0) at (0.000,0.000) {$1$};
+\node[cell,] (L-0-1) at (0.780,0.000) {};
+\node[cell,] (L-0-2) at (1.560,0.000) {};
+\node[cell,] (L-1-0) at (0.000,-0.780) {$0.5$};
+\node[cell,] (L-1-1) at (0.780,-0.780) {$1$};
+\node[cell,] (L-1-2) at (1.560,-0.780) {};
+\node[cell,hl] (L-2-0) at (0.000,-1.560) {$0.5$};
+\node[cell,hl] (L-2-1) at (0.780,-1.560) {$0.5$};
+\node[cell,hl] (L-2-2) at (1.560,-1.560) {$1$};
+\draw[thick] (-0.320,0.410) -- (-0.450,0.410) -- (-0.450,-1.970) -- (-0.320,-1.970);
+\draw[thick] (1.880,0.410) -- (2.010,0.410) -- (2.010,-1.970) -- (1.880,-1.970);
+\node[cell,] (U-0-0) at (3.600,0.000) {$4$};
+\node[cell,] (U-0-1) at (4.380,0.000) {$2$};
+\node[cell,] (U-0-2) at (5.160,0.000) {$2$};
+\node[cell,] (U-1-0) at (3.600,-0.780) {$0$};
+\node[cell,] (U-1-1) at (4.380,-0.780) {$4$};
+\node[cell,] (U-1-2) at (5.160,-0.780) {$2$};
+\node[cell,] (U-2-0) at (3.600,-1.560) {$0$};
+\node[cell,] (U-2-1) at (4.380,-1.560) {$0$};
+\node[cell,] (U-2-2) at (5.160,-1.560) {$4$};
+\draw[thick] (3.280,0.410) -- (3.150,0.410) -- (3.150,-1.970) -- (3.280,-1.970);
+\draw[thick] (5.480,0.410) -- (5.610,0.410) -- (5.610,-1.970) -- (5.480,-1.970);
+\node[font=\small\bfseries,text=LSteal] at (0.78,0.75) {$L$};\node[font=\small\bfseries,text=LSgold] at (4.38,0.75) {$U$};\node at (2.75,-0.78) {\Large$\cdot$};
+
+\node[font=\small,anchor=west] at (-0.4,-2.4) {$y = (8,\;6,\;4)$};
+\node[font=\small,anchor=west] at (3.2,-2.4) {$x = (?,\;?,\;?)$};
+\end{tikzpicture}}%
+\only<10>{\begin{tikzpicture}[scale=1.0,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-2.8) rectangle (6.3,1.0);
+\node[cell,] (L-0-0) at (0.000,0.000) {$1$};
+\node[cell,] (L-0-1) at (0.780,0.000) {};
+\node[cell,] (L-0-2) at (1.560,0.000) {};
+\node[cell,] (L-1-0) at (0.000,-0.780) {$0.5$};
+\node[cell,] (L-1-1) at (0.780,-0.780) {$1$};
+\node[cell,] (L-1-2) at (1.560,-0.780) {};
+\node[cell,] (L-2-0) at (0.000,-1.560) {$0.5$};
+\node[cell,] (L-2-1) at (0.780,-1.560) {$0.5$};
+\node[cell,] (L-2-2) at (1.560,-1.560) {$1$};
+\draw[thick] (-0.320,0.410) -- (-0.450,0.410) -- (-0.450,-1.970) -- (-0.320,-1.970);
+\draw[thick] (1.880,0.410) -- (2.010,0.410) -- (2.010,-1.970) -- (1.880,-1.970);
+\node[cell,] (U-0-0) at (3.600,0.000) {$4$};
+\node[cell,] (U-0-1) at (4.380,0.000) {$2$};
+\node[cell,] (U-0-2) at (5.160,0.000) {$2$};
+\node[cell,] (U-1-0) at (3.600,-0.780) {$0$};
+\node[cell,] (U-1-1) at (4.380,-0.780) {$4$};
+\node[cell,] (U-1-2) at (5.160,-0.780) {$2$};
+\node[cell,] (U-2-0) at (3.600,-1.560) {$0$};
+\node[cell,] (U-2-1) at (4.380,-1.560) {$0$};
+\node[cell,hl] (U-2-2) at (5.160,-1.560) {$4$};
+\draw[thick] (3.280,0.410) -- (3.150,0.410) -- (3.150,-1.970) -- (3.280,-1.970);
+\draw[thick] (5.480,0.410) -- (5.610,0.410) -- (5.610,-1.970) -- (5.480,-1.970);
+\node[font=\small\bfseries,text=LSteal] at (0.78,0.75) {$L$};\node[font=\small\bfseries,text=LSgold] at (4.38,0.75) {$U$};\node at (2.75,-0.78) {\Large$\cdot$};
+
+\node[font=\small,anchor=west] at (-0.4,-2.4) {$y = (8,\;6,\;4)$};
+\node[font=\small,anchor=west] at (3.2,-2.4) {$x = (?,\;?,\;1)$};
+\end{tikzpicture}}%
+\only<11>{\begin{tikzpicture}[scale=1.0,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-2.8) rectangle (6.3,1.0);
+\node[cell,] (L-0-0) at (0.000,0.000) {$1$};
+\node[cell,] (L-0-1) at (0.780,0.000) {};
+\node[cell,] (L-0-2) at (1.560,0.000) {};
+\node[cell,] (L-1-0) at (0.000,-0.780) {$0.5$};
+\node[cell,] (L-1-1) at (0.780,-0.780) {$1$};
+\node[cell,] (L-1-2) at (1.560,-0.780) {};
+\node[cell,] (L-2-0) at (0.000,-1.560) {$0.5$};
+\node[cell,] (L-2-1) at (0.780,-1.560) {$0.5$};
+\node[cell,] (L-2-2) at (1.560,-1.560) {$1$};
+\draw[thick] (-0.320,0.410) -- (-0.450,0.410) -- (-0.450,-1.970) -- (-0.320,-1.970);
+\draw[thick] (1.880,0.410) -- (2.010,0.410) -- (2.010,-1.970) -- (1.880,-1.970);
+\node[cell,] (U-0-0) at (3.600,0.000) {$4$};
+\node[cell,] (U-0-1) at (4.380,0.000) {$2$};
+\node[cell,] (U-0-2) at (5.160,0.000) {$2$};
+\node[cell,] (U-1-0) at (3.600,-0.780) {$0$};
+\node[cell,hl] (U-1-1) at (4.380,-0.780) {$4$};
+\node[cell,hl] (U-1-2) at (5.160,-0.780) {$2$};
+\node[cell,] (U-2-0) at (3.600,-1.560) {$0$};
+\node[cell,] (U-2-1) at (4.380,-1.560) {$0$};
+\node[cell,] (U-2-2) at (5.160,-1.560) {$4$};
+\draw[thick] (3.280,0.410) -- (3.150,0.410) -- (3.150,-1.970) -- (3.280,-1.970);
+\draw[thick] (5.480,0.410) -- (5.610,0.410) -- (5.610,-1.970) -- (5.480,-1.970);
+\node[font=\small\bfseries,text=LSteal] at (0.78,0.75) {$L$};\node[font=\small\bfseries,text=LSgold] at (4.38,0.75) {$U$};\node at (2.75,-0.78) {\Large$\cdot$};
+
+\node[font=\small,anchor=west] at (-0.4,-2.4) {$y = (8,\;6,\;4)$};
+\node[font=\small,anchor=west] at (3.2,-2.4) {$x = (?,\;1,\;1)$};
+\end{tikzpicture}}%
+\only<12>{\begin{tikzpicture}[scale=1.0,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-2.8) rectangle (6.3,1.0);
+\node[cell,] (L-0-0) at (0.000,0.000) {$1$};
+\node[cell,] (L-0-1) at (0.780,0.000) {};
+\node[cell,] (L-0-2) at (1.560,0.000) {};
+\node[cell,] (L-1-0) at (0.000,-0.780) {$0.5$};
+\node[cell,] (L-1-1) at (0.780,-0.780) {$1$};
+\node[cell,] (L-1-2) at (1.560,-0.780) {};
+\node[cell,] (L-2-0) at (0.000,-1.560) {$0.5$};
+\node[cell,] (L-2-1) at (0.780,-1.560) {$0.5$};
+\node[cell,] (L-2-2) at (1.560,-1.560) {$1$};
+\draw[thick] (-0.320,0.410) -- (-0.450,0.410) -- (-0.450,-1.970) -- (-0.320,-1.970);
+\draw[thick] (1.880,0.410) -- (2.010,0.410) -- (2.010,-1.970) -- (1.880,-1.970);
+\node[cell,hl] (U-0-0) at (3.600,0.000) {$4$};
+\node[cell,hl] (U-0-1) at (4.380,0.000) {$2$};
+\node[cell,hl] (U-0-2) at (5.160,0.000) {$2$};
+\node[cell,] (U-1-0) at (3.600,-0.780) {$0$};
+\node[cell,] (U-1-1) at (4.380,-0.780) {$4$};
+\node[cell,] (U-1-2) at (5.160,-0.780) {$2$};
+\node[cell,] (U-2-0) at (3.600,-1.560) {$0$};
+\node[cell,] (U-2-1) at (4.380,-1.560) {$0$};
+\node[cell,] (U-2-2) at (5.160,-1.560) {$4$};
+\draw[thick] (3.280,0.410) -- (3.150,0.410) -- (3.150,-1.970) -- (3.280,-1.970);
+\draw[thick] (5.480,0.410) -- (5.610,0.410) -- (5.610,-1.970) -- (5.480,-1.970);
+\node[font=\small\bfseries,text=LSteal] at (0.78,0.75) {$L$};\node[font=\small\bfseries,text=LSgold] at (4.38,0.75) {$U$};\node at (2.75,-0.78) {\Large$\cdot$};
+
+\node[font=\small,anchor=west] at (-0.4,-2.4) {$y = (8,\;6,\;4)$};
+\node[font=\small,anchor=west] at (3.2,-2.4) {$x = (1,\;1,\;1)$};
+\end{tikzpicture}}%
+
+\column{0.48\textwidth}
+\begin{overlayarea}{\linewidth}{5.6cm}
+\only<1>{\textbf{LU decomposition:} $A = LU$। $L$ = নিচের ত্রিভুজ (diagonal-এ 1), $U$ = উপরের ত্রিভুজ।\par\vspace{0.1cm} শুরুতে $U$ হলো $A$-এর কপি, আর $L$ হলো identity। elimination চালাতে চালাতে $L$ ভরবে আর $U$ ত্রিভুজ হবে।}
+\only<2>{\textbf{k = 1, pivot বাছাই:} $U$-এর column 1-এ সবচেয়ে বড় $|4|$, row 1-এই। swap নেই। (swap হলে $b$-এর ক্রম আর $L$-এর আগের column-ও সাথে সরত।)}
+\only<3>{$\ell_{21} = u_{21}/u_{11} = 2/4 = \mathbf{0.5}$ — এই multiplier-টা \textbf{$L$-এ লিখে রাখি}।\par $U$-এর row 2 $\leftarrow$ row 2 $- 0.5 \times$ row 1 $= (0, 4, 2)$}
+\only<4>{$\ell_{31} = 2/4 = \mathbf{0.5}$ $\rightarrow$ $L$-এ।\par $U$-এর row 3 $\leftarrow$ row 3 $- 0.5 \times$ row 1 $= (0, 2, 5)$}
+\only<5>{\textbf{k = 2:} pivot $4$ ($> 2$)। $\ell_{32} = 2/4 = \mathbf{0.5}$ $\rightarrow$ $L$-এ।\par $U$-এর row 3 $\leftarrow$ row 3 $- 0.5 \times$ row 2 $= (0, 0, 4)$}
+\only<6>{\textbf{Factorization শেষ।} $L$-এ সব multiplier, $U$-তে Gauss elimination-এর শেষ matrix।\par\vspace{0.1cm} যাচাই: $LU$ গুণ করলে আবার $A$ পাওয়া যায় \cmark\par\vspace{0.1cm} এখন $Ax = b$ মানে $L(Ux) = b$। দুই ধাপে solve: আগে $Ly = b$, তারপর $Ux = y$।}
+\only<7>{\textbf{Forward substitution} ($Ly = b$, উপর থেকে নিচে):\par row 1: $y_1 = b_1 = \mathbf{8}$}
+\only<8>{row 2: $0.5\,y_1 + y_2 = 10$\par $y_2 = 10 - 0.5 \times 8 = \mathbf{6}$}
+\only<9>{row 3: $0.5\,y_1 + 0.5\,y_2 + y_3 = 11$\par $y_3 = 11 - 4 - 3 = \mathbf{4}$}
+\only<10>{\textbf{Back substitution} ($Ux = y$, নিচ থেকে উপরে):\par row 3: $4x_3 = 4 \Rightarrow x_3 = \mathbf{1}$}
+\only<11>{row 2: $4x_2 + 2x_3 = 6 \Rightarrow x_2 = (6-2)/4 = \mathbf{1}$}
+\only<12>{row 1: $4x_1 + 2x_2 + 2x_3 = 8 \Rightarrow x_1 = \mathbf{1}$\par\vspace{0.15cm}\gr{$x = (1, 1, 1)$} \cmark\par\vspace{0.1cm}{\small \textbf{LU-র সুবিধা:} factorization-এর দাম $\approx\tfrac{2}{3}n^3$ একবারই। নতুন $b$ এলে শুধু দুইটা ত্রিভুজ solve, $\approx 2n^2$।}}
+\end{overlayarea}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Direct ৪. Cholesky: $R$-এর প্রতিটা ঘর একে একে}
+\begin{columns}[c]
+\column{0.5\textwidth}\centering
+\only<1>{\begin{tikzpicture}[scale=1.0,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-2.7) rectangle (6.3,1.0);
+\node[cell,] (A-0-0) at (0.000,0.000) {$4$};
+\node[cell,] (A-0-1) at (0.720,0.000) {$2$};
+\node[cell,] (A-0-2) at (1.440,0.000) {$2$};
+\node[cell,] (A-1-0) at (0.000,-0.720) {$2$};
+\node[cell,] (A-1-1) at (0.720,-0.720) {$5$};
+\node[cell,] (A-1-2) at (1.440,-0.720) {$3$};
+\node[cell,] (A-2-0) at (0.000,-1.440) {$2$};
+\node[cell,] (A-2-1) at (0.720,-1.440) {$3$};
+\node[cell,] (A-2-2) at (1.440,-1.440) {$6$};
+\draw[thick] (-0.290,0.380) -- (-0.420,0.380) -- (-0.420,-1.820) -- (-0.290,-1.820);
+\draw[thick] (1.730,0.380) -- (1.860,0.380) -- (1.860,-1.820) -- (1.730,-1.820);
+\node[cell,dim] (Rr-0-0) at (3.700,0.000) {$?$};
+\node[cell,dim] (Rr-0-1) at (4.420,0.000) {$?$};
+\node[cell,dim] (Rr-0-2) at (5.140,0.000) {$?$};
+\node[cell,dim] (Rr-1-0) at (3.700,-0.720) {};
+\node[cell,dim] (Rr-1-1) at (4.420,-0.720) {$?$};
+\node[cell,dim] (Rr-1-2) at (5.140,-0.720) {$?$};
+\node[cell,dim] (Rr-2-0) at (3.700,-1.440) {};
+\node[cell,dim] (Rr-2-1) at (4.420,-1.440) {};
+\node[cell,dim] (Rr-2-2) at (5.140,-1.440) {$?$};
+\draw[thick] (3.410,0.380) -- (3.280,0.380) -- (3.280,-1.820) -- (3.410,-1.820);
+\draw[thick] (5.430,0.380) -- (5.560,0.380) -- (5.560,-1.820) -- (5.430,-1.820);
+\node[font=\small\bfseries] at (0.72,0.7) {$A$};\node[font=\small\bfseries,text=LSgold] at (4.42,0.7) {$R$ (upper)};\node at (2.62,-0.72) {$= R^TR$};
+
+\end{tikzpicture}}%
+\only<2>{\begin{tikzpicture}[scale=1.0,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-2.7) rectangle (6.3,1.0);
+\node[cell,] (A-0-0) at (0.000,0.000) {$4$};
+\node[cell,] (A-0-1) at (0.720,0.000) {$2$};
+\node[cell,] (A-0-2) at (1.440,0.000) {$2$};
+\node[cell,] (A-1-0) at (0.000,-0.720) {$2$};
+\node[cell,] (A-1-1) at (0.720,-0.720) {$5$};
+\node[cell,] (A-1-2) at (1.440,-0.720) {$3$};
+\node[cell,] (A-2-0) at (0.000,-1.440) {$2$};
+\node[cell,] (A-2-1) at (0.720,-1.440) {$3$};
+\node[cell,] (A-2-2) at (1.440,-1.440) {$6$};
+\draw[thick] (-0.290,0.380) -- (-0.420,0.380) -- (-0.420,-1.820) -- (-0.290,-1.820);
+\draw[thick] (1.730,0.380) -- (1.860,0.380) -- (1.860,-1.820) -- (1.730,-1.820);
+\node[cell,hl] (Rr-0-0) at (3.700,0.000) {$2$};
+\node[cell,dim] (Rr-0-1) at (4.420,0.000) {$?$};
+\node[cell,dim] (Rr-0-2) at (5.140,0.000) {$?$};
+\node[cell,] (Rr-1-0) at (3.700,-0.720) {};
+\node[cell,dim] (Rr-1-1) at (4.420,-0.720) {$?$};
+\node[cell,dim] (Rr-1-2) at (5.140,-0.720) {$?$};
+\node[cell,] (Rr-2-0) at (3.700,-1.440) {};
+\node[cell,] (Rr-2-1) at (4.420,-1.440) {};
+\node[cell,dim] (Rr-2-2) at (5.140,-1.440) {$?$};
+\draw[thick] (3.410,0.380) -- (3.280,0.380) -- (3.280,-1.820) -- (3.410,-1.820);
+\draw[thick] (5.430,0.380) -- (5.560,0.380) -- (5.560,-1.820) -- (5.430,-1.820);
+\node[font=\small\bfseries] at (0.72,0.7) {$A$};\node[font=\small\bfseries,text=LSgold] at (4.42,0.7) {$R$ (upper)};\node at (2.62,-0.72) {$= R^TR$};
+
+\end{tikzpicture}}%
+\only<3>{\begin{tikzpicture}[scale=1.0,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-2.7) rectangle (6.3,1.0);
+\node[cell,] (A-0-0) at (0.000,0.000) {$4$};
+\node[cell,] (A-0-1) at (0.720,0.000) {$2$};
+\node[cell,] (A-0-2) at (1.440,0.000) {$2$};
+\node[cell,] (A-1-0) at (0.000,-0.720) {$2$};
+\node[cell,] (A-1-1) at (0.720,-0.720) {$5$};
+\node[cell,] (A-1-2) at (1.440,-0.720) {$3$};
+\node[cell,] (A-2-0) at (0.000,-1.440) {$2$};
+\node[cell,] (A-2-1) at (0.720,-1.440) {$3$};
+\node[cell,] (A-2-2) at (1.440,-1.440) {$6$};
+\draw[thick] (-0.290,0.380) -- (-0.420,0.380) -- (-0.420,-1.820) -- (-0.290,-1.820);
+\draw[thick] (1.730,0.380) -- (1.860,0.380) -- (1.860,-1.820) -- (1.730,-1.820);
+\node[cell,] (Rr-0-0) at (3.700,0.000) {$2$};
+\node[cell,hl] (Rr-0-1) at (4.420,0.000) {$1$};
+\node[cell,dim] (Rr-0-2) at (5.140,0.000) {$?$};
+\node[cell,] (Rr-1-0) at (3.700,-0.720) {};
+\node[cell,dim] (Rr-1-1) at (4.420,-0.720) {$?$};
+\node[cell,dim] (Rr-1-2) at (5.140,-0.720) {$?$};
+\node[cell,] (Rr-2-0) at (3.700,-1.440) {};
+\node[cell,] (Rr-2-1) at (4.420,-1.440) {};
+\node[cell,dim] (Rr-2-2) at (5.140,-1.440) {$?$};
+\draw[thick] (3.410,0.380) -- (3.280,0.380) -- (3.280,-1.820) -- (3.410,-1.820);
+\draw[thick] (5.430,0.380) -- (5.560,0.380) -- (5.560,-1.820) -- (5.430,-1.820);
+\node[font=\small\bfseries] at (0.72,0.7) {$A$};\node[font=\small\bfseries,text=LSgold] at (4.42,0.7) {$R$ (upper)};\node at (2.62,-0.72) {$= R^TR$};
+
+\end{tikzpicture}}%
+\only<4>{\begin{tikzpicture}[scale=1.0,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-2.7) rectangle (6.3,1.0);
+\node[cell,] (A-0-0) at (0.000,0.000) {$4$};
+\node[cell,] (A-0-1) at (0.720,0.000) {$2$};
+\node[cell,] (A-0-2) at (1.440,0.000) {$2$};
+\node[cell,] (A-1-0) at (0.000,-0.720) {$2$};
+\node[cell,] (A-1-1) at (0.720,-0.720) {$5$};
+\node[cell,] (A-1-2) at (1.440,-0.720) {$3$};
+\node[cell,] (A-2-0) at (0.000,-1.440) {$2$};
+\node[cell,] (A-2-1) at (0.720,-1.440) {$3$};
+\node[cell,] (A-2-2) at (1.440,-1.440) {$6$};
+\draw[thick] (-0.290,0.380) -- (-0.420,0.380) -- (-0.420,-1.820) -- (-0.290,-1.820);
+\draw[thick] (1.730,0.380) -- (1.860,0.380) -- (1.860,-1.820) -- (1.730,-1.820);
+\node[cell,] (Rr-0-0) at (3.700,0.000) {$2$};
+\node[cell,] (Rr-0-1) at (4.420,0.000) {$1$};
+\node[cell,hl] (Rr-0-2) at (5.140,0.000) {$1$};
+\node[cell,] (Rr-1-0) at (3.700,-0.720) {};
+\node[cell,dim] (Rr-1-1) at (4.420,-0.720) {$?$};
+\node[cell,dim] (Rr-1-2) at (5.140,-0.720) {$?$};
+\node[cell,] (Rr-2-0) at (3.700,-1.440) {};
+\node[cell,] (Rr-2-1) at (4.420,-1.440) {};
+\node[cell,dim] (Rr-2-2) at (5.140,-1.440) {$?$};
+\draw[thick] (3.410,0.380) -- (3.280,0.380) -- (3.280,-1.820) -- (3.410,-1.820);
+\draw[thick] (5.430,0.380) -- (5.560,0.380) -- (5.560,-1.820) -- (5.430,-1.820);
+\node[font=\small\bfseries] at (0.72,0.7) {$A$};\node[font=\small\bfseries,text=LSgold] at (4.42,0.7) {$R$ (upper)};\node at (2.62,-0.72) {$= R^TR$};
+
+\end{tikzpicture}}%
+\only<5>{\begin{tikzpicture}[scale=1.0,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-2.7) rectangle (6.3,1.0);
+\node[cell,] (A-0-0) at (0.000,0.000) {$4$};
+\node[cell,] (A-0-1) at (0.720,0.000) {$2$};
+\node[cell,] (A-0-2) at (1.440,0.000) {$2$};
+\node[cell,] (A-1-0) at (0.000,-0.720) {$2$};
+\node[cell,] (A-1-1) at (0.720,-0.720) {$5$};
+\node[cell,] (A-1-2) at (1.440,-0.720) {$3$};
+\node[cell,] (A-2-0) at (0.000,-1.440) {$2$};
+\node[cell,] (A-2-1) at (0.720,-1.440) {$3$};
+\node[cell,] (A-2-2) at (1.440,-1.440) {$6$};
+\draw[thick] (-0.290,0.380) -- (-0.420,0.380) -- (-0.420,-1.820) -- (-0.290,-1.820);
+\draw[thick] (1.730,0.380) -- (1.860,0.380) -- (1.860,-1.820) -- (1.730,-1.820);
+\node[cell,] (Rr-0-0) at (3.700,0.000) {$2$};
+\node[cell,] (Rr-0-1) at (4.420,0.000) {$1$};
+\node[cell,] (Rr-0-2) at (5.140,0.000) {$1$};
+\node[cell,] (Rr-1-0) at (3.700,-0.720) {};
+\node[cell,hl] (Rr-1-1) at (4.420,-0.720) {$2$};
+\node[cell,dim] (Rr-1-2) at (5.140,-0.720) {$?$};
+\node[cell,] (Rr-2-0) at (3.700,-1.440) {};
+\node[cell,] (Rr-2-1) at (4.420,-1.440) {};
+\node[cell,dim] (Rr-2-2) at (5.140,-1.440) {$?$};
+\draw[thick] (3.410,0.380) -- (3.280,0.380) -- (3.280,-1.820) -- (3.410,-1.820);
+\draw[thick] (5.430,0.380) -- (5.560,0.380) -- (5.560,-1.820) -- (5.430,-1.820);
+\node[font=\small\bfseries] at (0.72,0.7) {$A$};\node[font=\small\bfseries,text=LSgold] at (4.42,0.7) {$R$ (upper)};\node at (2.62,-0.72) {$= R^TR$};
+
+\end{tikzpicture}}%
+\only<6>{\begin{tikzpicture}[scale=1.0,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-2.7) rectangle (6.3,1.0);
+\node[cell,] (A-0-0) at (0.000,0.000) {$4$};
+\node[cell,] (A-0-1) at (0.720,0.000) {$2$};
+\node[cell,] (A-0-2) at (1.440,0.000) {$2$};
+\node[cell,] (A-1-0) at (0.000,-0.720) {$2$};
+\node[cell,] (A-1-1) at (0.720,-0.720) {$5$};
+\node[cell,] (A-1-2) at (1.440,-0.720) {$3$};
+\node[cell,] (A-2-0) at (0.000,-1.440) {$2$};
+\node[cell,] (A-2-1) at (0.720,-1.440) {$3$};
+\node[cell,] (A-2-2) at (1.440,-1.440) {$6$};
+\draw[thick] (-0.290,0.380) -- (-0.420,0.380) -- (-0.420,-1.820) -- (-0.290,-1.820);
+\draw[thick] (1.730,0.380) -- (1.860,0.380) -- (1.860,-1.820) -- (1.730,-1.820);
+\node[cell,] (Rr-0-0) at (3.700,0.000) {$2$};
+\node[cell,] (Rr-0-1) at (4.420,0.000) {$1$};
+\node[cell,] (Rr-0-2) at (5.140,0.000) {$1$};
+\node[cell,] (Rr-1-0) at (3.700,-0.720) {};
+\node[cell,] (Rr-1-1) at (4.420,-0.720) {$2$};
+\node[cell,hl] (Rr-1-2) at (5.140,-0.720) {$1$};
+\node[cell,] (Rr-2-0) at (3.700,-1.440) {};
+\node[cell,] (Rr-2-1) at (4.420,-1.440) {};
+\node[cell,dim] (Rr-2-2) at (5.140,-1.440) {$?$};
+\draw[thick] (3.410,0.380) -- (3.280,0.380) -- (3.280,-1.820) -- (3.410,-1.820);
+\draw[thick] (5.430,0.380) -- (5.560,0.380) -- (5.560,-1.820) -- (5.430,-1.820);
+\node[font=\small\bfseries] at (0.72,0.7) {$A$};\node[font=\small\bfseries,text=LSgold] at (4.42,0.7) {$R$ (upper)};\node at (2.62,-0.72) {$= R^TR$};
+
+\end{tikzpicture}}%
+\only<7>{\begin{tikzpicture}[scale=1.0,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-2.7) rectangle (6.3,1.0);
+\node[cell,] (A-0-0) at (0.000,0.000) {$4$};
+\node[cell,] (A-0-1) at (0.720,0.000) {$2$};
+\node[cell,] (A-0-2) at (1.440,0.000) {$2$};
+\node[cell,] (A-1-0) at (0.000,-0.720) {$2$};
+\node[cell,] (A-1-1) at (0.720,-0.720) {$5$};
+\node[cell,] (A-1-2) at (1.440,-0.720) {$3$};
+\node[cell,] (A-2-0) at (0.000,-1.440) {$2$};
+\node[cell,] (A-2-1) at (0.720,-1.440) {$3$};
+\node[cell,] (A-2-2) at (1.440,-1.440) {$6$};
+\draw[thick] (-0.290,0.380) -- (-0.420,0.380) -- (-0.420,-1.820) -- (-0.290,-1.820);
+\draw[thick] (1.730,0.380) -- (1.860,0.380) -- (1.860,-1.820) -- (1.730,-1.820);
+\node[cell,] (Rr-0-0) at (3.700,0.000) {$2$};
+\node[cell,] (Rr-0-1) at (4.420,0.000) {$1$};
+\node[cell,] (Rr-0-2) at (5.140,0.000) {$1$};
+\node[cell,] (Rr-1-0) at (3.700,-0.720) {};
+\node[cell,] (Rr-1-1) at (4.420,-0.720) {$2$};
+\node[cell,] (Rr-1-2) at (5.140,-0.720) {$1$};
+\node[cell,] (Rr-2-0) at (3.700,-1.440) {};
+\node[cell,] (Rr-2-1) at (4.420,-1.440) {};
+\node[cell,hl] (Rr-2-2) at (5.140,-1.440) {$2$};
+\draw[thick] (3.410,0.380) -- (3.280,0.380) -- (3.280,-1.820) -- (3.410,-1.820);
+\draw[thick] (5.430,0.380) -- (5.560,0.380) -- (5.560,-1.820) -- (5.430,-1.820);
+\node[font=\small\bfseries] at (0.72,0.7) {$A$};\node[font=\small\bfseries,text=LSgold] at (4.42,0.7) {$R$ (upper)};\node at (2.62,-0.72) {$= R^TR$};
+
+\end{tikzpicture}}%
+\only<8>{\begin{tikzpicture}[scale=1.0,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-2.7) rectangle (6.3,1.0);
+\node[cell,] (A-0-0) at (0.000,0.000) {$4$};
+\node[cell,] (A-0-1) at (0.720,0.000) {$2$};
+\node[cell,] (A-0-2) at (1.440,0.000) {$2$};
+\node[cell,] (A-1-0) at (0.000,-0.720) {$2$};
+\node[cell,] (A-1-1) at (0.720,-0.720) {$5$};
+\node[cell,] (A-1-2) at (1.440,-0.720) {$3$};
+\node[cell,] (A-2-0) at (0.000,-1.440) {$2$};
+\node[cell,] (A-2-1) at (0.720,-1.440) {$3$};
+\node[cell,] (A-2-2) at (1.440,-1.440) {$6$};
+\draw[thick] (-0.290,0.380) -- (-0.420,0.380) -- (-0.420,-1.820) -- (-0.290,-1.820);
+\draw[thick] (1.730,0.380) -- (1.860,0.380) -- (1.860,-1.820) -- (1.730,-1.820);
+\node[cell,hl] (Rr-0-0) at (3.700,0.000) {$2$};
+\node[cell,] (Rr-0-1) at (4.420,0.000) {$1$};
+\node[cell,] (Rr-0-2) at (5.140,0.000) {$1$};
+\node[cell,] (Rr-1-0) at (3.700,-0.720) {};
+\node[cell,] (Rr-1-1) at (4.420,-0.720) {$2$};
+\node[cell,] (Rr-1-2) at (5.140,-0.720) {$1$};
+\node[cell,] (Rr-2-0) at (3.700,-1.440) {};
+\node[cell,] (Rr-2-1) at (4.420,-1.440) {};
+\node[cell,] (Rr-2-2) at (5.140,-1.440) {$2$};
+\draw[thick] (3.410,0.380) -- (3.280,0.380) -- (3.280,-1.820) -- (3.410,-1.820);
+\draw[thick] (5.430,0.380) -- (5.560,0.380) -- (5.560,-1.820) -- (5.430,-1.820);
+\node[font=\small\bfseries] at (0.72,0.7) {$A$};\node[font=\small\bfseries,text=LSgold] at (4.42,0.7) {$R$ (upper)};\node at (2.62,-0.72) {$= R^TR$};
+\node[font=\small,anchor=west] at (-0.4,-2.3) {$y = (4,\;?,\;?)$};\node[font=\small,anchor=west] at (3.0,-2.3) {$x = (?,\;?,\;?)$};
+\end{tikzpicture}}%
+\only<9>{\begin{tikzpicture}[scale=1.0,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-2.7) rectangle (6.3,1.0);
+\node[cell,] (A-0-0) at (0.000,0.000) {$4$};
+\node[cell,] (A-0-1) at (0.720,0.000) {$2$};
+\node[cell,] (A-0-2) at (1.440,0.000) {$2$};
+\node[cell,] (A-1-0) at (0.000,-0.720) {$2$};
+\node[cell,] (A-1-1) at (0.720,-0.720) {$5$};
+\node[cell,] (A-1-2) at (1.440,-0.720) {$3$};
+\node[cell,] (A-2-0) at (0.000,-1.440) {$2$};
+\node[cell,] (A-2-1) at (0.720,-1.440) {$3$};
+\node[cell,] (A-2-2) at (1.440,-1.440) {$6$};
+\draw[thick] (-0.290,0.380) -- (-0.420,0.380) -- (-0.420,-1.820) -- (-0.290,-1.820);
+\draw[thick] (1.730,0.380) -- (1.860,0.380) -- (1.860,-1.820) -- (1.730,-1.820);
+\node[cell,] (Rr-0-0) at (3.700,0.000) {$2$};
+\node[cell,hl] (Rr-0-1) at (4.420,0.000) {$1$};
+\node[cell,] (Rr-0-2) at (5.140,0.000) {$1$};
+\node[cell,] (Rr-1-0) at (3.700,-0.720) {};
+\node[cell,hl] (Rr-1-1) at (4.420,-0.720) {$2$};
+\node[cell,] (Rr-1-2) at (5.140,-0.720) {$1$};
+\node[cell,] (Rr-2-0) at (3.700,-1.440) {};
+\node[cell,] (Rr-2-1) at (4.420,-1.440) {};
+\node[cell,] (Rr-2-2) at (5.140,-1.440) {$2$};
+\draw[thick] (3.410,0.380) -- (3.280,0.380) -- (3.280,-1.820) -- (3.410,-1.820);
+\draw[thick] (5.430,0.380) -- (5.560,0.380) -- (5.560,-1.820) -- (5.430,-1.820);
+\node[font=\small\bfseries] at (0.72,0.7) {$A$};\node[font=\small\bfseries,text=LSgold] at (4.42,0.7) {$R$ (upper)};\node at (2.62,-0.72) {$= R^TR$};
+\node[font=\small,anchor=west] at (-0.4,-2.3) {$y = (4,\;3,\;?)$};\node[font=\small,anchor=west] at (3.0,-2.3) {$x = (?,\;?,\;?)$};
+\end{tikzpicture}}%
+\only<10>{\begin{tikzpicture}[scale=1.0,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-2.7) rectangle (6.3,1.0);
+\node[cell,] (A-0-0) at (0.000,0.000) {$4$};
+\node[cell,] (A-0-1) at (0.720,0.000) {$2$};
+\node[cell,] (A-0-2) at (1.440,0.000) {$2$};
+\node[cell,] (A-1-0) at (0.000,-0.720) {$2$};
+\node[cell,] (A-1-1) at (0.720,-0.720) {$5$};
+\node[cell,] (A-1-2) at (1.440,-0.720) {$3$};
+\node[cell,] (A-2-0) at (0.000,-1.440) {$2$};
+\node[cell,] (A-2-1) at (0.720,-1.440) {$3$};
+\node[cell,] (A-2-2) at (1.440,-1.440) {$6$};
+\draw[thick] (-0.290,0.380) -- (-0.420,0.380) -- (-0.420,-1.820) -- (-0.290,-1.820);
+\draw[thick] (1.730,0.380) -- (1.860,0.380) -- (1.860,-1.820) -- (1.730,-1.820);
+\node[cell,] (Rr-0-0) at (3.700,0.000) {$2$};
+\node[cell,] (Rr-0-1) at (4.420,0.000) {$1$};
+\node[cell,hl] (Rr-0-2) at (5.140,0.000) {$1$};
+\node[cell,] (Rr-1-0) at (3.700,-0.720) {};
+\node[cell,] (Rr-1-1) at (4.420,-0.720) {$2$};
+\node[cell,hl] (Rr-1-2) at (5.140,-0.720) {$1$};
+\node[cell,] (Rr-2-0) at (3.700,-1.440) {};
+\node[cell,] (Rr-2-1) at (4.420,-1.440) {};
+\node[cell,hl] (Rr-2-2) at (5.140,-1.440) {$2$};
+\draw[thick] (3.410,0.380) -- (3.280,0.380) -- (3.280,-1.820) -- (3.410,-1.820);
+\draw[thick] (5.430,0.380) -- (5.560,0.380) -- (5.560,-1.820) -- (5.430,-1.820);
+\node[font=\small\bfseries] at (0.72,0.7) {$A$};\node[font=\small\bfseries,text=LSgold] at (4.42,0.7) {$R$ (upper)};\node at (2.62,-0.72) {$= R^TR$};
+\node[font=\small,anchor=west] at (-0.4,-2.3) {$y = (4,\;3,\;2)$};\node[font=\small,anchor=west] at (3.0,-2.3) {$x = (?,\;?,\;?)$};
+\end{tikzpicture}}%
+\only<11>{\begin{tikzpicture}[scale=1.0,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-2.7) rectangle (6.3,1.0);
+\node[cell,] (A-0-0) at (0.000,0.000) {$4$};
+\node[cell,] (A-0-1) at (0.720,0.000) {$2$};
+\node[cell,] (A-0-2) at (1.440,0.000) {$2$};
+\node[cell,] (A-1-0) at (0.000,-0.720) {$2$};
+\node[cell,] (A-1-1) at (0.720,-0.720) {$5$};
+\node[cell,] (A-1-2) at (1.440,-0.720) {$3$};
+\node[cell,] (A-2-0) at (0.000,-1.440) {$2$};
+\node[cell,] (A-2-1) at (0.720,-1.440) {$3$};
+\node[cell,] (A-2-2) at (1.440,-1.440) {$6$};
+\draw[thick] (-0.290,0.380) -- (-0.420,0.380) -- (-0.420,-1.820) -- (-0.290,-1.820);
+\draw[thick] (1.730,0.380) -- (1.860,0.380) -- (1.860,-1.820) -- (1.730,-1.820);
+\node[cell,] (Rr-0-0) at (3.700,0.000) {$2$};
+\node[cell,] (Rr-0-1) at (4.420,0.000) {$1$};
+\node[cell,] (Rr-0-2) at (5.140,0.000) {$1$};
+\node[cell,] (Rr-1-0) at (3.700,-0.720) {};
+\node[cell,] (Rr-1-1) at (4.420,-0.720) {$2$};
+\node[cell,] (Rr-1-2) at (5.140,-0.720) {$1$};
+\node[cell,] (Rr-2-0) at (3.700,-1.440) {};
+\node[cell,] (Rr-2-1) at (4.420,-1.440) {};
+\node[cell,hl] (Rr-2-2) at (5.140,-1.440) {$2$};
+\draw[thick] (3.410,0.380) -- (3.280,0.380) -- (3.280,-1.820) -- (3.410,-1.820);
+\draw[thick] (5.430,0.380) -- (5.560,0.380) -- (5.560,-1.820) -- (5.430,-1.820);
+\node[font=\small\bfseries] at (0.72,0.7) {$A$};\node[font=\small\bfseries,text=LSgold] at (4.42,0.7) {$R$ (upper)};\node at (2.62,-0.72) {$= R^TR$};
+\node[font=\small,anchor=west] at (-0.4,-2.3) {$y = (4,\;3,\;2)$};\node[font=\small,anchor=west] at (3.0,-2.3) {$x = (?,\;?,\;1)$};
+\end{tikzpicture}}%
+\only<12>{\begin{tikzpicture}[scale=1.0,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-2.7) rectangle (6.3,1.0);
+\node[cell,] (A-0-0) at (0.000,0.000) {$4$};
+\node[cell,] (A-0-1) at (0.720,0.000) {$2$};
+\node[cell,] (A-0-2) at (1.440,0.000) {$2$};
+\node[cell,] (A-1-0) at (0.000,-0.720) {$2$};
+\node[cell,] (A-1-1) at (0.720,-0.720) {$5$};
+\node[cell,] (A-1-2) at (1.440,-0.720) {$3$};
+\node[cell,] (A-2-0) at (0.000,-1.440) {$2$};
+\node[cell,] (A-2-1) at (0.720,-1.440) {$3$};
+\node[cell,] (A-2-2) at (1.440,-1.440) {$6$};
+\draw[thick] (-0.290,0.380) -- (-0.420,0.380) -- (-0.420,-1.820) -- (-0.290,-1.820);
+\draw[thick] (1.730,0.380) -- (1.860,0.380) -- (1.860,-1.820) -- (1.730,-1.820);
+\node[cell,] (Rr-0-0) at (3.700,0.000) {$2$};
+\node[cell,] (Rr-0-1) at (4.420,0.000) {$1$};
+\node[cell,] (Rr-0-2) at (5.140,0.000) {$1$};
+\node[cell,] (Rr-1-0) at (3.700,-0.720) {};
+\node[cell,hl] (Rr-1-1) at (4.420,-0.720) {$2$};
+\node[cell,hl] (Rr-1-2) at (5.140,-0.720) {$1$};
+\node[cell,] (Rr-2-0) at (3.700,-1.440) {};
+\node[cell,] (Rr-2-1) at (4.420,-1.440) {};
+\node[cell,] (Rr-2-2) at (5.140,-1.440) {$2$};
+\draw[thick] (3.410,0.380) -- (3.280,0.380) -- (3.280,-1.820) -- (3.410,-1.820);
+\draw[thick] (5.430,0.380) -- (5.560,0.380) -- (5.560,-1.820) -- (5.430,-1.820);
+\node[font=\small\bfseries] at (0.72,0.7) {$A$};\node[font=\small\bfseries,text=LSgold] at (4.42,0.7) {$R$ (upper)};\node at (2.62,-0.72) {$= R^TR$};
+\node[font=\small,anchor=west] at (-0.4,-2.3) {$y = (4,\;3,\;2)$};\node[font=\small,anchor=west] at (3.0,-2.3) {$x = (?,\;1,\;1)$};
+\end{tikzpicture}}%
+\only<13>{\begin{tikzpicture}[scale=1.0,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-2.7) rectangle (6.3,1.0);
+\node[cell,] (A-0-0) at (0.000,0.000) {$4$};
+\node[cell,] (A-0-1) at (0.720,0.000) {$2$};
+\node[cell,] (A-0-2) at (1.440,0.000) {$2$};
+\node[cell,] (A-1-0) at (0.000,-0.720) {$2$};
+\node[cell,] (A-1-1) at (0.720,-0.720) {$5$};
+\node[cell,] (A-1-2) at (1.440,-0.720) {$3$};
+\node[cell,] (A-2-0) at (0.000,-1.440) {$2$};
+\node[cell,] (A-2-1) at (0.720,-1.440) {$3$};
+\node[cell,] (A-2-2) at (1.440,-1.440) {$6$};
+\draw[thick] (-0.290,0.380) -- (-0.420,0.380) -- (-0.420,-1.820) -- (-0.290,-1.820);
+\draw[thick] (1.730,0.380) -- (1.860,0.380) -- (1.860,-1.820) -- (1.730,-1.820);
+\node[cell,hl] (Rr-0-0) at (3.700,0.000) {$2$};
+\node[cell,hl] (Rr-0-1) at (4.420,0.000) {$1$};
+\node[cell,hl] (Rr-0-2) at (5.140,0.000) {$1$};
+\node[cell,] (Rr-1-0) at (3.700,-0.720) {};
+\node[cell,] (Rr-1-1) at (4.420,-0.720) {$2$};
+\node[cell,] (Rr-1-2) at (5.140,-0.720) {$1$};
+\node[cell,] (Rr-2-0) at (3.700,-1.440) {};
+\node[cell,] (Rr-2-1) at (4.420,-1.440) {};
+\node[cell,] (Rr-2-2) at (5.140,-1.440) {$2$};
+\draw[thick] (3.410,0.380) -- (3.280,0.380) -- (3.280,-1.820) -- (3.410,-1.820);
+\draw[thick] (5.430,0.380) -- (5.560,0.380) -- (5.560,-1.820) -- (5.430,-1.820);
+\node[font=\small\bfseries] at (0.72,0.7) {$A$};\node[font=\small\bfseries,text=LSgold] at (4.42,0.7) {$R$ (upper)};\node at (2.62,-0.72) {$= R^TR$};
+\node[font=\small,anchor=west] at (-0.4,-2.3) {$y = (4,\;3,\;2)$};\node[font=\small,anchor=west] at (3.0,-2.3) {$x = (1,\;1,\;1)$};
+\end{tikzpicture}}%
+
+\column{0.48\textwidth}
+\begin{overlayarea}{\linewidth}{5.6cm}
+\only<1>{\textbf{Cholesky:} $A$ symmetric positive definite হলে $A = R^T R$, যেখানে $R$ upper triangular।\par\vspace{0.1cm} LU-র অর্ধেক কাজ, কারণ symmetry-র জন্য একটা ত্রিভুজ বের করলেই অন্যটা পাওয়া যায়।\par\vspace{0.1cm}{\small শর্ত যাচাই: $A = A^T$ \cmark। positive-ness ধাপে ধাপে ধরা পড়বে।}}
+\only<2>{$r_{11} = \sqrt{a_{11}} = \sqrt{4} = \mathbf{2}$\par{\small (রুটের ভেতরটা $\le 0$ হলে code থামে: ``not positive-definite''।)}}
+\only<3>{$r_{12} = a_{12}/r_{11} = 2/2 = \mathbf{1}$}
+\only<4>{$r_{13} = a_{13}/r_{11} = 2/2 = \mathbf{1}$\par row 1 শেষ।}
+\only<5>{$r_{22} = \sqrt{a_{22} - r_{12}^2} = \sqrt{5 - 1} = \mathbf{2}$}
+\only<6>{$r_{23} = (a_{23} - r_{12}r_{13})/r_{22} = (3 - 1)/2 = \mathbf{1}$}
+\only<7>{$r_{33} = \sqrt{a_{33} - r_{13}^2 - r_{23}^2} = \sqrt{6 - 1 - 1} = \mathbf{2}$\par\vspace{0.1cm} $R$ সম্পূর্ণ! যাচাই: $R^TR = A$ \cmark}
+\only<8>{\textbf{Forward:} $R^T y = b$।\; $2y_1 = 8 \Rightarrow y_1 = \mathbf{4}$}
+\only<9>{$y_1 + 2y_2 = 10 \Rightarrow y_2 = (10 - 4)/2 = \mathbf{3}$}
+\only<10>{$y_1 + y_2 + 2y_3 = 11 \Rightarrow y_3 = (11 - 4 - 3)/2 = \mathbf{2}$}
+\only<11>{\textbf{Back:} $Rx = y$।\; $2x_3 = 2 \Rightarrow x_3 = \mathbf{1}$}
+\only<12>{$2x_2 + x_3 = 3 \Rightarrow x_2 = \mathbf{1}$}
+\only<13>{$2x_1 + x_2 + x_3 = 4 \Rightarrow x_1 = \mathbf{1}$\par\vspace{0.15cm}\gr{$x = (1,1,1)$} \cmark\par\vspace{0.1cm}{\small benchmark: SPD শর্তের জন্য মাত্র 60টা matrix-এ (6.5\%) চালানো যায়, তার 96.7\% solve।}}
+\end{overlayarea}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Library ৫ক. SuperLU-র প্রথম ধাপ: sparse storage (CSC)}
+\begin{columns}[c]
+\column{0.55\textwidth}\centering
+\only<1>{\begin{tikzpicture}[scale=0.9,every node/.style={transform shape}]
+\path[use as bounding box] (-0.7,-2.2) rectangle (7.8,1.0);
+\node[cell,bad] (C-0-0) at (0.000,0.000) {$0$};
+\node[cell,] (C-0-1) at (0.800,0.000) {$3$};
+\node[cell,] (C-0-2) at (1.600,0.000) {$2$};
+\node[cell,] (C-1-0) at (0.000,-0.800) {$7$};
+\node[cell,] (C-1-1) at (0.800,-0.800) {$4$};
+\node[cell,] (C-1-2) at (1.600,-0.800) {$5$};
+\node[cell,] (C-2-0) at (0.000,-1.600) {$6$};
+\node[cell,bad] (C-2-1) at (0.800,-1.600) {$0$};
+\node[cell,] (C-2-2) at (1.600,-1.600) {$4$};
+\draw[thick] (-0.330,0.420) -- (-0.460,0.420) -- (-0.460,-2.020) -- (-0.330,-2.020);
+\draw[thick] (1.930,0.420) -- (2.060,0.420) -- (2.060,-2.020) -- (1.930,-2.020);
+\node[colh] at (0.000,0.670) {c1};
+\node[colh] at (0.800,0.670) {c2};
+\node[colh] at (1.600,0.670) {c3};
+\node[font=\scriptsize\ttfamily,anchor=east] at (3.35,0.0) {data};
+\node[draw=LSgray,fill=white,minimum size=5.5mm,font=\small] at (3.70,0.0) {};
+\node[draw=LSgray,fill=white,minimum size=5.5mm,font=\small] at (4.28,0.0) {};
+\node[draw=LSgray,fill=white,minimum size=5.5mm,font=\small] at (4.86,0.0) {};
+\node[draw=LSgray,fill=white,minimum size=5.5mm,font=\small] at (5.44,0.0) {};
+\node[draw=LSgray,fill=white,minimum size=5.5mm,font=\small] at (6.02,0.0) {};
+\node[draw=LSgray,fill=white,minimum size=5.5mm,font=\small] at (6.60,0.0) {};
+\node[draw=LSgray,fill=white,minimum size=5.5mm,font=\small] at (7.18,0.0) {};
+\node[font=\scriptsize\ttfamily,anchor=east] at (3.35,-0.8) {indices};
+\node[draw=LSgray,fill=white,minimum size=5.5mm,font=\small] at (3.70,-0.8) {};
+\node[draw=LSgray,fill=white,minimum size=5.5mm,font=\small] at (4.28,-0.8) {};
+\node[draw=LSgray,fill=white,minimum size=5.5mm,font=\small] at (4.86,-0.8) {};
+\node[draw=LSgray,fill=white,minimum size=5.5mm,font=\small] at (5.44,-0.8) {};
+\node[draw=LSgray,fill=white,minimum size=5.5mm,font=\small] at (6.02,-0.8) {};
+\node[draw=LSgray,fill=white,minimum size=5.5mm,font=\small] at (6.60,-0.8) {};
+\node[draw=LSgray,fill=white,minimum size=5.5mm,font=\small] at (7.18,-0.8) {};
+\node[font=\scriptsize\ttfamily,anchor=east] at (3.35,-1.6) {indptr};
+\node[draw=LSgray,fill=LSteal!18,minimum size=5.5mm,font=\small] at (3.70,-1.6) {0};
+\node[draw=LSgray,fill=white,minimum size=5.5mm,font=\small] at (4.28,-1.6) {};
+\node[draw=LSgray,fill=white,minimum size=5.5mm,font=\small] at (4.86,-1.6) {};
+\node[draw=LSgray,fill=white,minimum size=5.5mm,font=\small] at (5.44,-1.6) {};
+\end{tikzpicture}}%
+\only<2>{\begin{tikzpicture}[scale=0.9,every node/.style={transform shape}]
+\path[use as bounding box] (-0.7,-2.2) rectangle (7.8,1.0);
+\node[cell,bad] (C-0-0) at (0.000,0.000) {$0$};
+\node[cell,] (C-0-1) at (0.800,0.000) {$3$};
+\node[cell,] (C-0-2) at (1.600,0.000) {$2$};
+\node[cell,ok] (C-1-0) at (0.000,-0.800) {$7$};
+\node[cell,] (C-1-1) at (0.800,-0.800) {$4$};
+\node[cell,] (C-1-2) at (1.600,-0.800) {$5$};
+\node[cell,ok] (C-2-0) at (0.000,-1.600) {$6$};
+\node[cell,bad] (C-2-1) at (0.800,-1.600) {$0$};
+\node[cell,] (C-2-2) at (1.600,-1.600) {$4$};
+\draw[thick] (-0.330,0.420) -- (-0.460,0.420) -- (-0.460,-2.020) -- (-0.330,-2.020);
+\draw[thick] (1.930,0.420) -- (2.060,0.420) -- (2.060,-2.020) -- (1.930,-2.020);
+\node[colh] at (0.000,0.670) {c1};
+\node[colh] at (0.800,0.670) {c2};
+\node[colh] at (1.600,0.670) {c3};
+\node[font=\scriptsize\ttfamily,anchor=east] at (3.35,0.0) {data};
+\node[draw=LSgray,fill=LSteal!18,minimum size=5.5mm,font=\small] at (3.70,0.0) {7};
+\node[draw=LSgray,fill=LSteal!18,minimum size=5.5mm,font=\small] at (4.28,0.0) {6};
+\node[draw=LSgray,fill=white,minimum size=5.5mm,font=\small] at (4.86,0.0) {};
+\node[draw=LSgray,fill=white,minimum size=5.5mm,font=\small] at (5.44,0.0) {};
+\node[draw=LSgray,fill=white,minimum size=5.5mm,font=\small] at (6.02,0.0) {};
+\node[draw=LSgray,fill=white,minimum size=5.5mm,font=\small] at (6.60,0.0) {};
+\node[draw=LSgray,fill=white,minimum size=5.5mm,font=\small] at (7.18,0.0) {};
+\node[font=\scriptsize\ttfamily,anchor=east] at (3.35,-0.8) {indices};
+\node[draw=LSgray,fill=LSteal!18,minimum size=5.5mm,font=\small] at (3.70,-0.8) {1};
+\node[draw=LSgray,fill=LSteal!18,minimum size=5.5mm,font=\small] at (4.28,-0.8) {2};
+\node[draw=LSgray,fill=white,minimum size=5.5mm,font=\small] at (4.86,-0.8) {};
+\node[draw=LSgray,fill=white,minimum size=5.5mm,font=\small] at (5.44,-0.8) {};
+\node[draw=LSgray,fill=white,minimum size=5.5mm,font=\small] at (6.02,-0.8) {};
+\node[draw=LSgray,fill=white,minimum size=5.5mm,font=\small] at (6.60,-0.8) {};
+\node[draw=LSgray,fill=white,minimum size=5.5mm,font=\small] at (7.18,-0.8) {};
+\node[font=\scriptsize\ttfamily,anchor=east] at (3.35,-1.6) {indptr};
+\node[draw=LSgray,fill=LSteal!18,minimum size=5.5mm,font=\small] at (3.70,-1.6) {0};
+\node[draw=LSgray,fill=LSteal!18,minimum size=5.5mm,font=\small] at (4.28,-1.6) {2};
+\node[draw=LSgray,fill=white,minimum size=5.5mm,font=\small] at (4.86,-1.6) {};
+\node[draw=LSgray,fill=white,minimum size=5.5mm,font=\small] at (5.44,-1.6) {};
+\end{tikzpicture}}%
+\only<3>{\begin{tikzpicture}[scale=0.9,every node/.style={transform shape}]
+\path[use as bounding box] (-0.7,-2.2) rectangle (7.8,1.0);
+\node[cell,bad] (C-0-0) at (0.000,0.000) {$0$};
+\node[cell,ok] (C-0-1) at (0.800,0.000) {$3$};
+\node[cell,] (C-0-2) at (1.600,0.000) {$2$};
+\node[cell,ok] (C-1-0) at (0.000,-0.800) {$7$};
+\node[cell,ok] (C-1-1) at (0.800,-0.800) {$4$};
+\node[cell,] (C-1-2) at (1.600,-0.800) {$5$};
+\node[cell,ok] (C-2-0) at (0.000,-1.600) {$6$};
+\node[cell,bad] (C-2-1) at (0.800,-1.600) {$0$};
+\node[cell,] (C-2-2) at (1.600,-1.600) {$4$};
+\draw[thick] (-0.330,0.420) -- (-0.460,0.420) -- (-0.460,-2.020) -- (-0.330,-2.020);
+\draw[thick] (1.930,0.420) -- (2.060,0.420) -- (2.060,-2.020) -- (1.930,-2.020);
+\node[colh] at (0.000,0.670) {c1};
+\node[colh] at (0.800,0.670) {c2};
+\node[colh] at (1.600,0.670) {c3};
+\node[font=\scriptsize\ttfamily,anchor=east] at (3.35,0.0) {data};
+\node[draw=LSgray,fill=LSteal!18,minimum size=5.5mm,font=\small] at (3.70,0.0) {7};
+\node[draw=LSgray,fill=LSteal!18,minimum size=5.5mm,font=\small] at (4.28,0.0) {6};
+\node[draw=LSgray,fill=LSteal!18,minimum size=5.5mm,font=\small] at (4.86,0.0) {3};
+\node[draw=LSgray,fill=LSteal!18,minimum size=5.5mm,font=\small] at (5.44,0.0) {4};
+\node[draw=LSgray,fill=white,minimum size=5.5mm,font=\small] at (6.02,0.0) {};
+\node[draw=LSgray,fill=white,minimum size=5.5mm,font=\small] at (6.60,0.0) {};
+\node[draw=LSgray,fill=white,minimum size=5.5mm,font=\small] at (7.18,0.0) {};
+\node[font=\scriptsize\ttfamily,anchor=east] at (3.35,-0.8) {indices};
+\node[draw=LSgray,fill=LSteal!18,minimum size=5.5mm,font=\small] at (3.70,-0.8) {1};
+\node[draw=LSgray,fill=LSteal!18,minimum size=5.5mm,font=\small] at (4.28,-0.8) {2};
+\node[draw=LSgray,fill=LSteal!18,minimum size=5.5mm,font=\small] at (4.86,-0.8) {0};
+\node[draw=LSgray,fill=LSteal!18,minimum size=5.5mm,font=\small] at (5.44,-0.8) {1};
+\node[draw=LSgray,fill=white,minimum size=5.5mm,font=\small] at (6.02,-0.8) {};
+\node[draw=LSgray,fill=white,minimum size=5.5mm,font=\small] at (6.60,-0.8) {};
+\node[draw=LSgray,fill=white,minimum size=5.5mm,font=\small] at (7.18,-0.8) {};
+\node[font=\scriptsize\ttfamily,anchor=east] at (3.35,-1.6) {indptr};
+\node[draw=LSgray,fill=LSteal!18,minimum size=5.5mm,font=\small] at (3.70,-1.6) {0};
+\node[draw=LSgray,fill=LSteal!18,minimum size=5.5mm,font=\small] at (4.28,-1.6) {2};
+\node[draw=LSgray,fill=LSteal!18,minimum size=5.5mm,font=\small] at (4.86,-1.6) {4};
+\node[draw=LSgray,fill=white,minimum size=5.5mm,font=\small] at (5.44,-1.6) {};
+\end{tikzpicture}}%
+\only<4>{\begin{tikzpicture}[scale=0.9,every node/.style={transform shape}]
+\path[use as bounding box] (-0.7,-2.2) rectangle (7.8,1.0);
+\node[cell,bad] (C-0-0) at (0.000,0.000) {$0$};
+\node[cell,ok] (C-0-1) at (0.800,0.000) {$3$};
+\node[cell,ok] (C-0-2) at (1.600,0.000) {$2$};
+\node[cell,ok] (C-1-0) at (0.000,-0.800) {$7$};
+\node[cell,ok] (C-1-1) at (0.800,-0.800) {$4$};
+\node[cell,ok] (C-1-2) at (1.600,-0.800) {$5$};
+\node[cell,ok] (C-2-0) at (0.000,-1.600) {$6$};
+\node[cell,bad] (C-2-1) at (0.800,-1.600) {$0$};
+\node[cell,ok] (C-2-2) at (1.600,-1.600) {$4$};
+\draw[thick] (-0.330,0.420) -- (-0.460,0.420) -- (-0.460,-2.020) -- (-0.330,-2.020);
+\draw[thick] (1.930,0.420) -- (2.060,0.420) -- (2.060,-2.020) -- (1.930,-2.020);
+\node[colh] at (0.000,0.670) {c1};
+\node[colh] at (0.800,0.670) {c2};
+\node[colh] at (1.600,0.670) {c3};
+\node[font=\scriptsize\ttfamily,anchor=east] at (3.35,0.0) {data};
+\node[draw=LSgray,fill=LSteal!18,minimum size=5.5mm,font=\small] at (3.70,0.0) {7};
+\node[draw=LSgray,fill=LSteal!18,minimum size=5.5mm,font=\small] at (4.28,0.0) {6};
+\node[draw=LSgray,fill=LSteal!18,minimum size=5.5mm,font=\small] at (4.86,0.0) {3};
+\node[draw=LSgray,fill=LSteal!18,minimum size=5.5mm,font=\small] at (5.44,0.0) {4};
+\node[draw=LSgray,fill=LSteal!18,minimum size=5.5mm,font=\small] at (6.02,0.0) {2};
+\node[draw=LSgray,fill=LSteal!18,minimum size=5.5mm,font=\small] at (6.60,0.0) {5};
+\node[draw=LSgray,fill=LSteal!18,minimum size=5.5mm,font=\small] at (7.18,0.0) {4};
+\node[font=\scriptsize\ttfamily,anchor=east] at (3.35,-0.8) {indices};
+\node[draw=LSgray,fill=LSteal!18,minimum size=5.5mm,font=\small] at (3.70,-0.8) {1};
+\node[draw=LSgray,fill=LSteal!18,minimum size=5.5mm,font=\small] at (4.28,-0.8) {2};
+\node[draw=LSgray,fill=LSteal!18,minimum size=5.5mm,font=\small] at (4.86,-0.8) {0};
+\node[draw=LSgray,fill=LSteal!18,minimum size=5.5mm,font=\small] at (5.44,-0.8) {1};
+\node[draw=LSgray,fill=LSteal!18,minimum size=5.5mm,font=\small] at (6.02,-0.8) {0};
+\node[draw=LSgray,fill=LSteal!18,minimum size=5.5mm,font=\small] at (6.60,-0.8) {1};
+\node[draw=LSgray,fill=LSteal!18,minimum size=5.5mm,font=\small] at (7.18,-0.8) {2};
+\node[font=\scriptsize\ttfamily,anchor=east] at (3.35,-1.6) {indptr};
+\node[draw=LSgray,fill=LSteal!18,minimum size=5.5mm,font=\small] at (3.70,-1.6) {0};
+\node[draw=LSgray,fill=LSteal!18,minimum size=5.5mm,font=\small] at (4.28,-1.6) {2};
+\node[draw=LSgray,fill=LSteal!18,minimum size=5.5mm,font=\small] at (4.86,-1.6) {4};
+\node[draw=LSgray,fill=LSteal!18,minimum size=5.5mm,font=\small] at (5.44,-1.6) {7};
+\end{tikzpicture}}%
+
+\column{0.43\textwidth}
+\begin{overlayarea}{\linewidth}{5.6cm}
+\only<1>{\textbf{spsolve / splu = SuperLU।} প্রথম কাজ: matrix-কে \textbf{sparse} ভাবে রাখা — শূন্য কখনো জমা হয় না।\par\vspace{0.1cm} format: \textbf{CSC} (Compressed Sparse Column)। তিনটা array: \texttt{data} (মান), \texttt{indices} (row নম্বর), \texttt{indptr} (কোন column কোথায় শুরু)।}
+\only<2>{column 1: শুধু $7$ (row 1) আর $6$ (row 2)। শূন্যটা বাদ।\par{\small (row নম্বর 0 থেকে গোনা, Python-এর মতো)}}
+\only<3>{column 2: $3$ (row 0), $4$ (row 1)। আবার শূন্যটা বাদ।}
+\only<4>{column 3: $2, 5, 4$।\par\vspace{0.1cm} \texttt{indptr = [0, 2, 4, 7]}: column $j$-এর মানগুলো \texttt{data[indptr[j] : indptr[j+1]]}।\par\vspace{0.1cm}{\small 9টা ঘরের বদলে 7টা সংখ্যা। বাস্তব matrix-এ 99\% শূন্য — সঞ্চয় বিশাল।}}
+\end{overlayarea}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Library ৫খ. fill-in: ক্রম বদলালেই কাজ বদলায়}
+\begin{columns}[c]
+\column{0.4\textwidth}\centering
+\only<1>{\begin{tikzpicture}[scale=1.1,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-3.0) rectangle (3.2,0.6);
+\node[cell,hl] (W-0-0) at (0.000,0.000) {$4$};
+\node[cell,] (W-0-1) at (0.800,0.000) {$1$};
+\node[cell,] (W-0-2) at (1.600,0.000) {$1$};
+\node[cell,] (W-0-3) at (2.400,0.000) {$1$};
+\node[cell,] (W-1-0) at (0.000,-0.800) {$1$};
+\node[cell,] (W-1-1) at (0.800,-0.800) {$4$};
+\node[cell,] (W-1-2) at (1.600,-0.800) {$0$};
+\node[cell,] (W-1-3) at (2.400,-0.800) {$0$};
+\node[cell,] (W-2-0) at (0.000,-1.600) {$1$};
+\node[cell,] (W-2-1) at (0.800,-1.600) {$0$};
+\node[cell,] (W-2-2) at (1.600,-1.600) {$4$};
+\node[cell,] (W-2-3) at (2.400,-1.600) {$0$};
+\node[cell,] (W-3-0) at (0.000,-2.400) {$1$};
+\node[cell,] (W-3-1) at (0.800,-2.400) {$0$};
+\node[cell,] (W-3-2) at (1.600,-2.400) {$0$};
+\node[cell,] (W-3-3) at (2.400,-2.400) {$4$};
+\draw[thick] (-0.330,0.420) -- (-0.460,0.420) -- (-0.460,-2.820) -- (-0.330,-2.820);
+\draw[thick] (2.730,0.420) -- (2.860,0.420) -- (2.860,-2.820) -- (2.730,-2.820);
+\end{tikzpicture}}%
+\only<2>{\begin{tikzpicture}[scale=1.1,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-3.0) rectangle (3.2,0.6);
+\node[cell,] (W-0-0) at (0.000,0.000) {$4$};
+\node[cell,] (W-0-1) at (0.800,0.000) {$1$};
+\node[cell,] (W-0-2) at (1.600,0.000) {$1$};
+\node[cell,] (W-0-3) at (2.400,0.000) {$1$};
+\node[cell,] (W-1-0) at (0.000,-0.800) {$0$};
+\node[cell,] (W-1-1) at (0.800,-0.800) {$3.75$};
+\node[cell,zero] (W-1-2) at (1.600,-0.800) {$-.25$};
+\node[cell,zero] (W-1-3) at (2.400,-0.800) {$-.25$};
+\node[cell,] (W-2-0) at (0.000,-1.600) {$0$};
+\node[cell,zero] (W-2-1) at (0.800,-1.600) {$-.25$};
+\node[cell,] (W-2-2) at (1.600,-1.600) {$3.75$};
+\node[cell,zero] (W-2-3) at (2.400,-1.600) {$-.25$};
+\node[cell,] (W-3-0) at (0.000,-2.400) {$0$};
+\node[cell,zero] (W-3-1) at (0.800,-2.400) {$-.25$};
+\node[cell,zero] (W-3-2) at (1.600,-2.400) {$-.25$};
+\node[cell,] (W-3-3) at (2.400,-2.400) {$3.75$};
+\draw[thick] (-0.330,0.420) -- (-0.460,0.420) -- (-0.460,-2.820) -- (-0.330,-2.820);
+\draw[thick] (2.730,0.420) -- (2.860,0.420) -- (2.860,-2.820) -- (2.730,-2.820);
+\end{tikzpicture}}%
+\only<3>{\begin{tikzpicture}[scale=1.1,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-3.0) rectangle (3.2,0.6);
+\node[cell,] (W-0-0) at (0.000,0.000) {$4$};
+\node[cell,] (W-0-1) at (0.800,0.000) {$0$};
+\node[cell,] (W-0-2) at (1.600,0.000) {$0$};
+\node[cell,] (W-0-3) at (2.400,0.000) {$1$};
+\node[cell,] (W-1-0) at (0.000,-0.800) {$0$};
+\node[cell,] (W-1-1) at (0.800,-0.800) {$4$};
+\node[cell,] (W-1-2) at (1.600,-0.800) {$0$};
+\node[cell,] (W-1-3) at (2.400,-0.800) {$1$};
+\node[cell,] (W-2-0) at (0.000,-1.600) {$0$};
+\node[cell,] (W-2-1) at (0.800,-1.600) {$0$};
+\node[cell,] (W-2-2) at (1.600,-1.600) {$4$};
+\node[cell,] (W-2-3) at (2.400,-1.600) {$1$};
+\node[cell,] (W-3-0) at (0.000,-2.400) {$1$};
+\node[cell,] (W-3-1) at (0.800,-2.400) {$1$};
+\node[cell,] (W-3-2) at (1.600,-2.400) {$1$};
+\node[cell,hl] (W-3-3) at (2.400,-2.400) {$4$};
+\draw[thick] (-0.330,0.420) -- (-0.460,0.420) -- (-0.460,-2.820) -- (-0.330,-2.820);
+\draw[thick] (2.730,0.420) -- (2.860,0.420) -- (2.860,-2.820) -- (2.730,-2.820);
+\end{tikzpicture}}%
+\only<4>{\begin{tikzpicture}[scale=1.1,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-3.0) rectangle (3.2,0.6);
+\node[cell,] (W-0-0) at (0.000,0.000) {$4$};
+\node[cell,] (W-0-1) at (0.800,0.000) {$0$};
+\node[cell,] (W-0-2) at (1.600,0.000) {$0$};
+\node[cell,] (W-0-3) at (2.400,0.000) {$1$};
+\node[cell,] (W-1-0) at (0.000,-0.800) {$0$};
+\node[cell,] (W-1-1) at (0.800,-0.800) {$4$};
+\node[cell,] (W-1-2) at (1.600,-0.800) {$0$};
+\node[cell,] (W-1-3) at (2.400,-0.800) {$1$};
+\node[cell,] (W-2-0) at (0.000,-1.600) {$0$};
+\node[cell,] (W-2-1) at (0.800,-1.600) {$0$};
+\node[cell,] (W-2-2) at (1.600,-1.600) {$4$};
+\node[cell,] (W-2-3) at (2.400,-1.600) {$1$};
+\node[cell,dg] (W-3-0) at (0.000,-2.400) {$0$};
+\node[cell,ok] (W-3-1) at (0.800,-2.400) {$1$};
+\node[cell,ok] (W-3-2) at (1.600,-2.400) {$1$};
+\node[cell,] (W-3-3) at (2.400,-2.400) {$3.75$};
+\draw[thick] (-0.330,0.420) -- (-0.460,0.420) -- (-0.460,-2.820) -- (-0.330,-2.820);
+\draw[thick] (2.730,0.420) -- (2.860,0.420) -- (2.860,-2.820) -- (2.730,-2.820);
+\end{tikzpicture}}%
+
+\column{0.58\textwidth}
+\begin{overlayarea}{\linewidth}{5.6cm}
+\only<1>{\textbf{কেন column-এর ক্রম (ordering) জরুরি:} একটা ``arrow'' matrix দেখি। প্রথম row আর column ভরা, বাকি শুধু diagonal।\par\vspace{0.1cm} nonzero: 10টা।}
+\only<2>{column 1 eliminate করলে row 2, 3, 4-এর প্রতিটায় row 1-এর অংশ যোগ হয়। যেখানে আগে $0$ ছিল, সেখানে $-0.25$ — \rd{6টা নতুন nonzero (fill-in)}।\par\vspace{0.1cm} matrix পুরো ভরে গেল! বড় matrix-এ এটা memory শেষ করে দেয়।}
+\only<3>{\textbf{এবার একই matrix, অন্য ক্রমে:} ``ভরা'' row/column-টা সবার শেষে নিলাম (row আর column দুটোই সরালাম)।\par\vspace{0.1cm} একই সিস্টেম, শুধু unknown-এর নম্বর বদল।}
+\only<4>{column 1 eliminate: শুধু শেষ row বদলায়, আর সেখানে আগে থেকেই nonzero ছিল। একই ভাবে column 2, 3।\par\vspace{0.1cm} \gr{fill-in: 0টা!}\par\vspace{0.1cm} SuperLU বড় matrix-এ এই কাজটাই করে \textbf{COLAMD} ordering দিয়ে: এমন column ক্রম খোঁজে যাতে fill-in কম হয়।}
+\end{overlayarea}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Library ৫গ. spsolve: pivoting সহ sparse LU, $a_{11} = 0$ হলেও}
+\begin{columns}[c]
+\column{0.56\textwidth}\centering
+\only<1>{\begin{tikzpicture}[scale=0.84,every node/.style={transform shape}]
+\path[use as bounding box] (-1.5,-2.5) rectangle (7.9,0.7);
+\node[cell,zero] (S-0-0) at (0.000,0.000) {$0$};
+\node[cell,] (S-0-1) at (0.920,0.000) {$3$};
+\node[cell,] (S-0-2) at (1.840,0.000) {$2$};
+\node[cell,] (S-1-0) at (0.000,-0.920) {$7$};
+\node[cell,] (S-1-1) at (0.920,-0.920) {$4$};
+\node[cell,] (S-1-2) at (1.840,-0.920) {$5$};
+\node[cell,] (S-2-0) at (0.000,-1.840) {$6$};
+\node[cell,] (S-2-1) at (0.920,-1.840) {$0$};
+\node[cell,] (S-2-2) at (1.840,-1.840) {$4$};
+\node[cell,] (S-0-b) at (3.000,0.000) {$5$};
+\node[cell,] (S-1-b) at (3.000,-0.920) {$16$};
+\node[cell,] (S-2-b) at (3.000,-1.840) {$10$};
+\draw[LSgray,thick,densely dotted] (2.450,0.480) -- (2.450,-2.320);
+\draw[thick] (-0.390,0.480) -- (-0.520,0.480) -- (-0.520,-2.320) -- (-0.390,-2.320);
+\draw[thick] (3.390,0.480) -- (3.520,0.480) -- (3.520,-2.320) -- (3.390,-2.320);
+\node[tag,tagA] at (-0.940,0.000) {r1};
+\node[tag,tagB] at (-0.940,-0.920) {r2};
+\node[tag,tagC] at (-0.940,-1.840) {r3};
+
+\end{tikzpicture}}%
+\only<2>{\begin{tikzpicture}[scale=0.84,every node/.style={transform shape}]
+\path[use as bounding box] (-1.5,-2.5) rectangle (7.9,0.7);
+\node[cell,zero] (S-0-0) at (0.000,0.000) {$0$};
+\node[cell,] (S-0-1) at (0.920,0.000) {$3$};
+\node[cell,] (S-0-2) at (1.840,0.000) {$2$};
+\node[cell,hl] (S-1-0) at (0.000,-0.920) {$7$};
+\node[cell,] (S-1-1) at (0.920,-0.920) {$4$};
+\node[cell,] (S-1-2) at (1.840,-0.920) {$5$};
+\node[cell,ok] (S-2-0) at (0.000,-1.840) {$6$};
+\node[cell,] (S-2-1) at (0.920,-1.840) {$0$};
+\node[cell,] (S-2-2) at (1.840,-1.840) {$4$};
+\node[cell,] (S-0-b) at (3.000,0.000) {$5$};
+\node[cell,] (S-1-b) at (3.000,-0.920) {$16$};
+\node[cell,] (S-2-b) at (3.000,-1.840) {$10$};
+\draw[LSgray,thick,densely dotted] (2.450,0.480) -- (2.450,-2.320);
+\draw[thick] (-0.390,0.480) -- (-0.520,0.480) -- (-0.520,-2.320) -- (-0.390,-2.320);
+\draw[thick] (3.390,0.480) -- (3.520,0.480) -- (3.520,-2.320) -- (3.390,-2.320);
+\node[tag,tagA] at (-0.940,0.000) {r1};
+\node[tag,tagB] at (-0.940,-0.920) {r2};
+\node[tag,tagC] at (-0.940,-1.840) {r3};
+
+\end{tikzpicture}}%
+\only<3>{\begin{tikzpicture}[scale=0.84,every node/.style={transform shape}]
+\path[use as bounding box] (-1.5,-2.5) rectangle (7.9,0.7);
+\node[cell,zero] (S-0-0) at (0.000,0.000) {$0$};
+\node[cell,hl] (S-0-1) at (0.920,0.000) {$3$};
+\node[cell,hl] (S-0-2) at (1.840,0.000) {$2$};
+\node[cell,hl] (S-1-0) at (0.000,-0.920) {$7$};
+\node[cell,hl] (S-1-1) at (0.920,-0.920) {$4$};
+\node[cell,hl] (S-1-2) at (1.840,-0.920) {$5$};
+\node[cell,] (S-2-0) at (0.000,-1.840) {$6$};
+\node[cell,] (S-2-1) at (0.920,-1.840) {$0$};
+\node[cell,] (S-2-2) at (1.840,-1.840) {$4$};
+\node[cell,hl] (S-0-b) at (3.000,0.000) {$5$};
+\node[cell,hl] (S-1-b) at (3.000,-0.920) {$16$};
+\node[cell,] (S-2-b) at (3.000,-1.840) {$10$};
+\draw[LSgray,thick,densely dotted] (2.450,0.480) -- (2.450,-2.320);
+\draw[thick] (-0.390,0.480) -- (-0.520,0.480) -- (-0.520,-2.320) -- (-0.390,-2.320);
+\draw[thick] (3.390,0.480) -- (3.520,0.480) -- (3.520,-2.320) -- (3.390,-2.320);
+\node[tag,tagA] at (-0.940,0.000) {r1};
+\node[tag,tagB] at (-0.940,-0.920) {r2};
+\node[tag,tagC] at (-0.940,-1.840) {r3};
+\draw[-{Stealth[length=2.2mm]},LSred,very thick] (4.000,0.000) to[bend left=55] (4.000,-0.920);
+\draw[-{Stealth[length=2.2mm]},LSred,very thick] (4.050,-0.920) to[bend left=55] (4.050,0.000);
+\end{tikzpicture}}%
+\only<4>{\begin{tikzpicture}[scale=0.84,every node/.style={transform shape}]
+\path[use as bounding box] (-1.5,-2.5) rectangle (7.9,0.7);
+\node[cell,hl] (S-0-0) at (0.000,0.000) {$7$};
+\node[cell,] (S-0-1) at (0.920,0.000) {$4$};
+\node[cell,] (S-0-2) at (1.840,0.000) {$5$};
+\node[cell,] (S-1-0) at (0.000,-0.920) {$0$};
+\node[cell,] (S-1-1) at (0.920,-0.920) {$3$};
+\node[cell,] (S-1-2) at (1.840,-0.920) {$2$};
+\node[cell,hlr] (S-2-0) at (0.000,-1.840) {$6$};
+\node[cell,hlr] (S-2-1) at (0.920,-1.840) {$0$};
+\node[cell,hlr] (S-2-2) at (1.840,-1.840) {$4$};
+\node[cell,] (S-0-b) at (3.000,0.000) {$16$};
+\node[cell,] (S-1-b) at (3.000,-0.920) {$5$};
+\node[cell,hlr] (S-2-b) at (3.000,-1.840) {$10$};
+\draw[LSgray,thick,densely dotted] (2.450,0.480) -- (2.450,-2.320);
+\draw[thick] (-0.390,0.480) -- (-0.520,0.480) -- (-0.520,-2.320) -- (-0.390,-2.320);
+\draw[thick] (3.390,0.480) -- (3.520,0.480) -- (3.520,-2.320) -- (3.390,-2.320);
+\node[tag,tagB] at (-0.940,0.000) {r2};
+\node[tag,tagA] at (-0.940,-0.920) {r1};
+\node[tag,tagC] at (-0.940,-1.840) {r3};
+\node[font=\small,text=LSred,anchor=west] at (3.90,-1.84) {$r3 \leftarrow r3 - \tfrac{6}{7}\,r2$};
+\end{tikzpicture}}%
+\only<5>{\begin{tikzpicture}[scale=0.84,every node/.style={transform shape}]
+\path[use as bounding box] (-1.5,-2.5) rectangle (7.9,0.7);
+\node[cell,] (S-0-0) at (0.000,0.000) {$7$};
+\node[cell,] (S-0-1) at (0.920,0.000) {$4$};
+\node[cell,] (S-0-2) at (1.840,0.000) {$5$};
+\node[cell,] (S-1-0) at (0.000,-0.920) {$0$};
+\node[cell,ok] (S-1-1) at (0.920,-0.920) {$3$};
+\node[cell,] (S-1-2) at (1.840,-0.920) {$2$};
+\node[cell,dg] (S-2-0) at (0.000,-1.840) {$0$};
+\node[cell,hl] (S-2-1) at (0.920,-1.840) {$-3.43$};
+\node[cell,] (S-2-2) at (1.840,-1.840) {$-0.29$};
+\node[cell,] (S-0-b) at (3.000,0.000) {$16$};
+\node[cell,] (S-1-b) at (3.000,-0.920) {$5$};
+\node[cell,] (S-2-b) at (3.000,-1.840) {$-3.71$};
+\draw[LSgray,thick,densely dotted] (2.450,0.480) -- (2.450,-2.320);
+\draw[thick] (-0.390,0.480) -- (-0.520,0.480) -- (-0.520,-2.320) -- (-0.390,-2.320);
+\draw[thick] (3.390,0.480) -- (3.520,0.480) -- (3.520,-2.320) -- (3.390,-2.320);
+\node[tag,tagB] at (-0.940,0.000) {r2};
+\node[tag,tagA] at (-0.940,-0.920) {r1};
+\node[tag,tagC] at (-0.940,-1.840) {r3};
+
+\end{tikzpicture}}%
+\only<6>{\begin{tikzpicture}[scale=0.84,every node/.style={transform shape}]
+\path[use as bounding box] (-1.5,-2.5) rectangle (7.9,0.7);
+\node[cell,] (S-0-0) at (0.000,0.000) {$7$};
+\node[cell,] (S-0-1) at (0.920,0.000) {$4$};
+\node[cell,] (S-0-2) at (1.840,0.000) {$5$};
+\node[cell,] (S-1-0) at (0.000,-0.920) {$0$};
+\node[cell,hl] (S-1-1) at (0.920,-0.920) {$-3.43$};
+\node[cell,] (S-1-2) at (1.840,-0.920) {$-0.29$};
+\node[cell,] (S-2-0) at (0.000,-1.840) {$0$};
+\node[cell,hlr] (S-2-1) at (0.920,-1.840) {$3$};
+\node[cell,hlr] (S-2-2) at (1.840,-1.840) {$2$};
+\node[cell,] (S-0-b) at (3.000,0.000) {$16$};
+\node[cell,] (S-1-b) at (3.000,-0.920) {$-3.71$};
+\node[cell,hlr] (S-2-b) at (3.000,-1.840) {$5$};
+\draw[LSgray,thick,densely dotted] (2.450,0.480) -- (2.450,-2.320);
+\draw[thick] (-0.390,0.480) -- (-0.520,0.480) -- (-0.520,-2.320) -- (-0.390,-2.320);
+\draw[thick] (3.390,0.480) -- (3.520,0.480) -- (3.520,-2.320) -- (3.390,-2.320);
+\node[tag,tagB] at (-0.940,0.000) {r2};
+\node[tag,tagC] at (-0.940,-0.920) {r3};
+\node[tag,tagA] at (-0.940,-1.840) {r1};
+\node[font=\small,text=LSred,anchor=west] at (3.90,-1.84) {$r1 \leftarrow r1 + \tfrac{7}{8}\,r3$};
+\end{tikzpicture}}%
+\only<7>{\begin{tikzpicture}[scale=0.84,every node/.style={transform shape}]
+\path[use as bounding box] (-1.5,-2.5) rectangle (7.9,0.7);
+\node[cell,] (S-0-0) at (0.000,0.000) {$7$};
+\node[cell,] (S-0-1) at (0.920,0.000) {$4$};
+\node[cell,] (S-0-2) at (1.840,0.000) {$5$};
+\node[cell,dg] (S-1-0) at (0.000,-0.920) {$0$};
+\node[cell,] (S-1-1) at (0.920,-0.920) {$-3.43$};
+\node[cell,] (S-1-2) at (1.840,-0.920) {$-0.29$};
+\node[cell,dg] (S-2-0) at (0.000,-1.840) {$0$};
+\node[cell,dg] (S-2-1) at (0.920,-1.840) {$0$};
+\node[cell,] (S-2-2) at (1.840,-1.840) {$1.75$};
+\node[cell,] (S-0-b) at (3.000,0.000) {$16$};
+\node[cell,] (S-1-b) at (3.000,-0.920) {$-3.71$};
+\node[cell,] (S-2-b) at (3.000,-1.840) {$1.75$};
+\draw[LSgray,thick,densely dotted] (2.450,0.480) -- (2.450,-2.320);
+\draw[thick] (-0.390,0.480) -- (-0.520,0.480) -- (-0.520,-2.320) -- (-0.390,-2.320);
+\draw[thick] (3.390,0.480) -- (3.520,0.480) -- (3.520,-2.320) -- (3.390,-2.320);
+\node[tag,tagB] at (-0.940,0.000) {r2};
+\node[tag,tagC] at (-0.940,-0.920) {r3};
+\node[tag,tagA] at (-0.940,-1.840) {r1};
+
+\end{tikzpicture}}%
+\only<8>{\begin{tikzpicture}[scale=0.84,every node/.style={transform shape}]
+\path[use as bounding box] (-1.5,-2.5) rectangle (7.9,0.7);
+\node[cell,hl] (S-0-0) at (0.000,0.000) {$7$};
+\node[cell,] (S-0-1) at (0.920,0.000) {$4$};
+\node[cell,] (S-0-2) at (1.840,0.000) {$5$};
+\node[cell,] (S-1-0) at (0.000,-0.920) {$0$};
+\node[cell,hl] (S-1-1) at (0.920,-0.920) {$-3.43$};
+\node[cell,] (S-1-2) at (1.840,-0.920) {$-0.29$};
+\node[cell,] (S-2-0) at (0.000,-1.840) {$0$};
+\node[cell,] (S-2-1) at (0.920,-1.840) {$0$};
+\node[cell,hl] (S-2-2) at (1.840,-1.840) {$1.75$};
+\node[cell,] (S-0-b) at (3.000,0.000) {$16$};
+\node[cell,] (S-1-b) at (3.000,-0.920) {$-3.71$};
+\node[cell,] (S-2-b) at (3.000,-1.840) {$1.75$};
+\draw[LSgray,thick,densely dotted] (2.450,0.480) -- (2.450,-2.320);
+\draw[thick] (-0.390,0.480) -- (-0.520,0.480) -- (-0.520,-2.320) -- (-0.390,-2.320);
+\draw[thick] (3.390,0.480) -- (3.520,0.480) -- (3.520,-2.320) -- (3.390,-2.320);
+\node[tag,tagB] at (-0.940,0.000) {r2};
+\node[tag,tagC] at (-0.940,-0.920) {r3};
+\node[tag,tagA] at (-0.940,-1.840) {r1};
+\node[font=\small,text=LSteal,anchor=west] at (3.90,0.00) {$x_1 = (16 - 4 - 5)/7 = \mathbf{1}$};\node[font=\small,text=LSteal,anchor=west] at (3.90,-0.92) {$x_2 = (-\tfrac{26}{7}+\tfrac{2}{7})/(-\tfrac{24}{7}) = \mathbf{1}$};\node[font=\small,text=LSteal,anchor=west] at (3.90,-1.84) {$x_3 = 1.75/1.75 = \mathbf{1}$};
+\end{tikzpicture}}%
+
+\column{0.42\textwidth}
+\begin{overlayarea}{\linewidth}{5.6cm}
+\only<1>{$a_{11} = 0$ — Jacobi, Gauss-Seidel, SOR তিনটাই এখানে \rd{চালানো যায় না}।\par\vspace{0.1cm} দেখি SuperLU (\texttt{spsolve}) কী করে। উত্তর হবে $x = (1, 1, 1)$।}
+\only<2>{\textbf{ধাপ ১ — partial pivoting:} column 1-এ সবচেয়ে বড় $|a|$: $|7| > |6| > |0|$। তাই row 2 হবে pivot row।}
+\only<3>{r1 আর r2 swap। শূন্যটা আর diagonal-এ থাকবে না।\par{\small (এটাই row permutation $P$ — reordering deck-এর মতোই, কিন্তু এখানে লক্ষ্য বড় pivot।)}}
+\only<4>{এখন pivot $7$। row 2-তে (r1) আগেই $0$ — কিছু করতে হবে না ($\ell = 0$)।\par r3-এর জন্য $\ell = 6/7 = 0.857$।}
+\only<5>{r3 $= (6, 0, 4 \mid 10) - \tfrac{6}{7}(7, 4, 5 \mid 16) = (0, -\tfrac{24}{7}, -\tfrac{2}{7} \mid -\tfrac{26}{7})$\par\vspace{0.1cm}\textbf{ধাপ ২ — আবার pivoting:} column 2-তে $|{-3.43}| > |3|$। তাই r3 হবে pivot!}
+\only<6>{swap করে pivot $-3.43$। r1-এর জন্য $\ell = 3 / (-\tfrac{24}{7}) = -\tfrac{7}{8}$।}
+\only<7>{r1 $= (0, 3, 2 \mid 5) + \tfrac{7}{8}(0, -\tfrac{24}{7}, -\tfrac{2}{7} \mid -\tfrac{26}{7}) = (0, 0, \tfrac{7}{4} \mid \tfrac{7}{4})$\par\vspace{0.1cm}\textbf{ফলাফল:} row ক্রম $P$: r2, r3, r1।\par $L = \begin{pmatrix}1&&\\0.857&1&\\0&-0.875&1\end{pmatrix}$ \;{\small (scipy-র \texttt{splu} ঠিক এই $L$, $U$, \texttt{perm\_r} দেয় — যাচাই করা)}}
+\only<8>{\textbf{Back substitution:} নিচ থেকে $x_3 = 1$, $x_2 = 1$, $x_1 = 1$ \cmark\par\vspace{0.15cm} \bn{যে matrix-এ Jacobi শুরুই করতে পারে না, SuperLU সেটা pivoting দিয়ে সহজে solve করল।} এজন্যই benchmark-এ \texttt{spsolve} 97.2\% matrix-এ চলে আর 874টা solve করে — সবার উপরে।}
+\end{overlayarea}
+\end{columns}
+\end{frame}
+
+
+\begin{frame}{Library ৬. splu: একবার factor, বারবার solve}
+\begin{columns}[T]
+\column{0.44\textwidth}
+\textbf{\texttt{lu = splu(A)}} — ভারী কাজ, একবারই:\par\vspace{0.1cm}
+{\small ordering (COLAMD) $\rightarrow$ pivoting $\rightarrow$ $L$, $U$ জমা}\par\vspace{0.1cm}
+$P$: r2, r3, r1\par
+$L = \begin{pmatrix}1&&\\0.857&1&\\0&-0.875&1\end{pmatrix}$\par\vspace{0.1cm}
+$U = \begin{pmatrix}7&4&5\\&-3.43&-0.29\\&&1.75\end{pmatrix}$\par\vspace{0.2cm}
+\uncover<2->{\textbf{\texttt{lu.solve(b)}} — হালকা: শুধু $b$ সাজানো + দুইটা ত্রিভুজ solve।}
+\column{0.54\textwidth}
+\uncover<3->{\textbf{প্রথম $b = (5, 16, 10)$:}\par
+$Pb = (16, 10, 5)$ $\rightarrow$ $y = (16, -\tfrac{26}{7}, \tfrac{7}{4})$ $\rightarrow$ \gr{$x = (1, 1, 1)$}\par\vspace{0.25cm}}
+\uncover<4->{\textbf{নতুন $b = (12, 30, 18)$} (factor আবার করতে হবে না!):\par}
+\uncover<5->{$Pb = (30, 18, 12)$\par}
+\uncover<6->{$y_1 = 30$,\; $y_2 = 18 - \tfrac{6}{7}\cdot 30 = -\tfrac{54}{7}$,\; $y_3 = 12 - \tfrac{7}{8}\cdot\tfrac{54}{7} = 5.25$\par}
+\uncover<7->{$x_3 = 5.25/1.75 = 3$,\; $x_2 = \frac{-54/7 + (2/7)\cdot 3}{-24/7} = 2$,\; $x_1 = \frac{30 - 8 - 15}{7} = 1$\par\vspace{0.1cm}
+\gr{$x = (1, 2, 3)$} \cmark\par\vspace{0.2cm}}
+\uncover<8->{\small \texttt{spsolve} = factor + solve একসাথে, এক লাইনে। \texttt{splu} = দুটো আলাদা, তাই একই $A$-তে অনেক $b$ থাকলে লাভ। benchmark-এ \texttt{splu} 874টা solve করেছে, conditional success 98.8\%।}
+\end{columns}
+\end{frame}
+
+
+\begin{frame}{Stationary ৭. Jacobi}
+\begin{columns}[T]
+\column{0.46\textwidth}
+$A_i = \begin{pmatrix}4&1&1\\1&4&0\\1&0&4\end{pmatrix}$, $b = (9, 9, 13)$\par\vspace{0.15cm}
+\uncover<2->{প্রতিটা সমীকরণ থেকে নিজের unknown আলাদা করি:\par
+$x_1 = (9 - x_2 - x_3)/4$\par $x_2 = (9 - x_1)/4$\par $x_3 = (13 - x_1)/4$\par\vspace{0.1cm}}
+\uncover<3->{\textbf{Jacobi-র নিয়ম:} ডান পাশে সবসময় \emph{আগের ধাপের} মান।\par}
+\only<4>{\vspace{0.1cm}\colorbox{LSgold!25}{\parbox{0.95\linewidth}{\textbf{ধাপ 1} ($x^{(0)} = 0$ থেকে):\par $x_1 = 9/4 = 2.25$, $x_2 = 9/4 = 2.25$, $x_3 = 13/4 = 3.25$}}}
+\only<5>{\vspace{0.1cm}\colorbox{LSgold!25}{\parbox{0.95\linewidth}{\textbf{ধাপ 2} (সব ডানে $x^{(1)}$):\par $x_1 = (9 - 2.25 - 3.25)/4 = 0.875$\par $x_2 = (9 - 2.25)/4 = 1.6875$\par $x_3 = (13 - 2.25)/4 = 2.6875$}}}
+\only<6->{\vspace{0.1cm}{\small code-এ একই কাজ এক লাইনে: $x \leftarrow x + r / \text{diag}(A)$, যেখানে $r = b - Ax$।}}
+\column{0.52\textwidth}
+\renewcommand{\arraystretch}{1.15}\small
+\uncover<4->{\begin{tabular}{rll}
+\toprule ধাপ & $x^{(k)}$ & ভুল $\|r\|/\|b\|$\\\midrule
+\uncover<4->{0} & \uncover<4->{$(0,\;0,\;0)$} & \uncover<4->{$1$}\\
+\uncover<4->{1} & \uncover<4->{$(2.25,\;2.25,\;3.25)$} & \uncover<4->{$3.49\times10^{-1}$}\\
+\uncover<5->{2} & \uncover<5->{$(0.875,\;1.688,\;2.688)$} & \uncover<5->{$1.24\times10^{-1}$}\\
+\uncover<6->{3} & \uncover<6->{$(1.156,\;2.031,\;3.031)$} & \uncover<6->{$4.37\times10^{-2}$}\\
+\uncover<6->{4} & \uncover<6->{$(0.984,\;1.961,\;2.961)$} & \uncover<6->{$1.54\times10^{-2}$}\\
+\uncover<6->{5} & \uncover<6->{$(1.020,\;2.004,\;3.004)$} & \uncover<6->{$5.46\times10^{-3}$}\\
+\uncover<6->{$\vdots$} & \uncover<6->{} & \uncover<6->{প্রতি ধাপে $\approx\times 0.354$}\\
+\uncover<7->{18} & \uncover<7->{$(1,\;2,\;3)$} & \uncover<7->{$7.4\times10^{-9}$ \cmark}\\
+\bottomrule\end{tabular}}
+\par\vspace{0.15cm}
+\uncover<7->{\small 18টা update-এ tolerance পার। কেন $0.354$? কারণ $\rho(T_J) = \sqrt{2}/4 = 0.354$ — প্রতি ধাপে ভুল মোটামুটি $\rho$ গুণ হয়।}
+\end{columns}
+\end{frame}
+
+
+\begin{frame}{Stationary ৮. Gauss-Seidel}
+\begin{columns}[T]
+\column{0.46\textwidth}
+একই সমীকরণ। \textbf{নিয়মে একটাই পরিবর্তন:} কোনো $x_i$-এর নতুন মান পেলেই \emph{সাথে সাথে} পরের row-এ ব্যবহার।\par\vspace{0.15cm}
+\only<2>{\colorbox{LSgold!25}{\parbox{0.95\linewidth}{\textbf{ধাপ 1:}\par $x_1 = (9 - 0 - 0)/4 = \mathbf{2.25}$\par $x_2 = (9 - \colorbox{LSteal!25}{2.25})/4 = 1.6875$ \;{\small $\leftarrow$ নতুন $x_1$!}\par $x_3 = (13 - \colorbox{LSteal!25}{2.25})/4 = 2.6875$}}}
+\only<3>{\colorbox{LSgold!25}{\parbox{0.95\linewidth}{\textbf{ধাপ 2:}\par $x_1 = (9 - 1.6875 - 2.6875)/4 = \mathbf{1.156}$\par $x_2 = (9 - \colorbox{LSteal!25}{1.156})/4 = 1.961$\par $x_3 = (13 - \colorbox{LSteal!25}{1.156})/4 = 2.961$}}}
+\only<4->{Jacobi-র ধাপ 1-এ $x_2 = 2.25$ এসেছিল, এখানে $1.688$ — আসল উত্তর 2-এর অনেক কাছে। নতুন তথ্য আগেভাগে কাজে লাগানোর ফল।\par\vspace{0.15cm}
+{\small code-এ: $(D + L)\,\delta = r$ solve করে $x \leftarrow x + \delta$ (ত্রিভুজ matrix একবার factor করে রাখা, প্রতি ধাপে আবার না — পুরনো version-এ এটাই 11–14 গুণ ধীর করেছিল)।}}
+\column{0.52\textwidth}
+\renewcommand{\arraystretch}{1.15}\small
+\begin{tabular}{rll}
+\toprule ধাপ & $x^{(k)}$ & ভুল\\\midrule
+\uncover<2->{0} & \uncover<2->{$(0,\;0,\;0)$} & \uncover<2->{$1$}\\
+\uncover<2->{1} & \uncover<2->{$(2.25,\;1.688,\;2.688)$} & \uncover<2->{$2.41\times10^{-1}$}\\
+\uncover<3->{2} & \uncover<3->{$(1.156,\;1.961,\;2.961)$} & \uncover<3->{$3.01\times10^{-2}$}\\
+\uncover<4->{3} & \uncover<4->{$(1.020,\;1.995,\;2.995)$} & \uncover<4->{$3.76\times10^{-3}$}\\
+\uncover<4->{4} & \uncover<4->{$(1.002,\;1.999,\;2.999)$} & \uncover<4->{$4.70\times10^{-4}$}\\
+\uncover<4->{$\vdots$} & \uncover<4->{} & \uncover<4->{প্রতি ধাপে $\approx\times 0.125$}\\
+\uncover<5->{10} & \uncover<5->{$(1,\;2,\;3)$} & \uncover<5->{$1.8\times10^{-9}$ \cmark}\\
+\bottomrule\end{tabular}
+\par\vspace{0.15cm}
+\uncover<5->{\small \textbf{10টা update} (Jacobi-র 18-এর জায়গায়)। $\rho(T_{GS}) = 0.125 = \rho(T_J)^2$ — এই matrix-এ Young-এর সম্পর্কটা হুবহু খাটে।}
+\end{columns}
+\end{frame}
+
+
+\begin{frame}{Stationary ৯. SOR: ইচ্ছা করে একটু বেশি এগোনো}
+\begin{columns}[T]
+\column{0.47\textwidth}
+\only<1-3>{প্রতিটা $x_i$-এর জন্য: আগে Gauss-Seidel যা বলে ($x_i^{GS}$) সেটা বের করি, তারপর
+\[ x_i^{\text{নতুন}} = x_i^{\text{পুরনো}} + \omega\,(x_i^{GS} - x_i^{\text{পুরনো}}) \]
+$\omega = 1$ হলে হুবহু Gauss-Seidel। benchmark-এ $\omega = 1.25$ (স্থির)।\par\vspace{0.1cm}}
+\only<2>{\colorbox{LSgold!25}{\parbox{0.95\linewidth}{\textbf{ধাপ 1, $\omega = 1.25$:}\par
+$x_1^{GS} = 2.25 \Rightarrow x_1 = 0 + 1.25(2.25) = \mathbf{2.8125}$\par
+$x_2^{GS} = (9 - 2.8125)/4 = 1.547 \Rightarrow x_2 = \mathbf{1.934}$\par
+$x_3^{GS} = (13 - 2.8125)/4 = 2.547 \Rightarrow x_3 = \mathbf{3.184}$}}}
+\only<3>{{\small ধাপ 1-এ $x_1 = 2.81$ — উত্তর 1 পেরিয়ে অনেক দূরে চলে গেল। overshoot বেশি হয়ে গেছে।}}
+\only<4->{\textbf{ডানের graph:} একই সিস্টেমে চারটা method।\par\vspace{0.1cm}}
+\only<5->{\small SOR($1.25$) নেয় 14 ধাপ — Gauss-Seidel-এর (10) চেয়েও বেশি! এই matrix-এ $\rho_{SOR(1.25)} = 0.25 > \rho_{GS} = 0.125$।\par\vspace{0.1cm}}
+\only<6->{\small \textbf{Adaptive $\omega$ (আমাদের pipeline-এর step 2):} power iteration দিয়ে $\rho(T_J) \approx 0.354$ আন্দাজ, তারপর Young-এর সূত্র:
+\[ \omega^* = \frac{2}{1+\sqrt{1-0.354^2}} = 1.033 \]
+$\rho = 0.033$, মাত্র \gr{7 ধাপ}। স্থির $\omega$ সব matrix-এর জন্য ঠিক হতে পারে না।}
+\column{0.51\textwidth}\centering
+\begin{tikzpicture}[scale=0.88]
+\path[use as bounding box] (-0.7,-4.3) rectangle (7.4,0.8);
+\draw[->,LSgray] (0,-9.3*0.42) -- (0,0.4) node[above,font=\scriptsize] {ভুল (log)};
+\draw[->,LSgray] (0,-9.3*0.42) -- (6.0,-9.3*0.42) node[right,font=\scriptsize] {ধাপ};
+\node[font=\tiny,text=LSgray,left] at (0,0.00) {$10^{0}$}; \draw[LSgray!25] (0,0.00) -- (5.8,0.00);
+\node[font=\tiny,text=LSgray,left] at (0,-0.84) {$10^{-2}$}; \draw[LSgray!25] (0,-0.84) -- (5.8,-0.84);
+\node[font=\tiny,text=LSgray,left] at (0,-1.68) {$10^{-4}$}; \draw[LSgray!25] (0,-1.68) -- (5.8,-1.68);
+\node[font=\tiny,text=LSgray,left] at (0,-2.52) {$10^{-6}$}; \draw[LSgray!25] (0,-2.52) -- (5.8,-2.52);
+\node[font=\tiny,text=LSgray,left] at (0,-3.36) {$10^{-8}$}; \draw[LSgray!25] (0,-3.36) -- (5.8,-3.36);
+\node[font=\tiny,text=LSgray,below] at (1.50,-9.3*0.42) {5};
+\node[font=\tiny,text=LSgray,below] at (3.00,-9.3*0.42) {10};
+\node[font=\tiny,text=LSgray,below] at (4.50,-9.3*0.42) {15};
+\draw[LSgreen,dashed] (0,-8*0.42) -- (5.8,-8*0.42);
+\only<4->{\draw[LSblue,thick] (0.00,0.000) -- (0.30,-0.192) -- (0.60,-0.381) -- (0.90,-0.571) -- (1.20,-0.761) -- (1.50,-0.950) -- (1.80,-1.140) -- (2.10,-1.330) -- (2.40,-1.519) -- (2.70,-1.709) -- (3.00,-1.899) -- (3.30,-2.088) -- (3.60,-2.278) -- (3.90,-2.468) -- (4.20,-2.657) -- (4.50,-2.847) -- (4.80,-3.037) -- (5.10,-3.226) -- (5.40,-3.416); \node[font=\tiny,text=LSblue,right] at (5.40,-3.416) {Jacobi (18)};}
+\only<4->{\draw[LSteal,thick] (0.00,0.000) -- (0.30,-0.260) -- (0.60,-0.639) -- (0.90,-1.019) -- (1.20,-1.398) -- (1.50,-1.777) -- (1.80,-2.156) -- (2.10,-2.536) -- (2.40,-2.915) -- (2.70,-3.294) -- (3.00,-3.674); \node[font=\tiny,text=LSteal,right] at (3.00,-3.674) {GS (10)};}
+\only<5->{\draw[LSred,thick] (0.00,0.000) -- (0.30,-0.151) -- (0.60,-0.433) -- (0.90,-0.806) -- (1.20,-0.937) -- (1.50,-1.163) -- (1.80,-1.520) -- (2.10,-1.749) -- (2.40,-1.918) -- (2.70,-2.218) -- (3.00,-2.569) -- (3.30,-2.696) -- (3.60,-2.940) -- (3.90,-3.311) -- (4.20,-3.499); \node[font=\tiny,text=LSred,right] at (4.20,-3.499) {SOR 1.25 (14)};}
+\only<6->{\draw[LSgreen,thick] (0.00,0.000) -- (0.30,-0.243) -- (0.60,-0.730) -- (0.90,-1.274) -- (1.20,-1.841) -- (1.50,-2.419) -- (1.80,-3.006) -- (2.10,-3.598); \node[font=\tiny,text=LSgreen,right] at (2.10,-3.598) {SOR $\omega^*$ (7)};}
+\end{tikzpicture}
+\end{columns}
+\end{frame}
+
+
+\begin{frame}{Krylov method: মূল ধারণা}
+\begin{itemize}
+\item<1-> Stationary method প্রতিবার একই নির্দিষ্ট সূত্রে এগোয়। Krylov method প্রতি ধাপে \textbf{সবচেয়ে ভালো দিকটা খোঁজে}।
+\item<2-> ব্যবহার করে শুধু matrix-vector গুণ: $b,\; Ab,\; A^2b,\; \dots$ — এই vector-গুলো যে জায়গা (space) তৈরি করে, তার নাম \textbf{Krylov subspace}।
+\item<3-> $k$ ধাপে $k$-মাত্রার subspace-এর মধ্যে সেরা উত্তর। $n = 3$ হলে 3 ধাপে পুরো জায়গা ঢাকা পড়ে $\Rightarrow$ exact arithmetic-এ \textbf{3 ধাপেই exact উত্তর}।
+\item<4-> তিনজন তিনভাবে ``সেরা'' মাপে:
+  \begin{itemize}
+  \item \textbf{CG:} error-কে $A$-এর মাপে সবচেয়ে ছোট করে (শুধু SPD matrix)
+  \item \textbf{BiCGSTAB:} non-symmetric matrix-এর জন্য, দুই ধাপের কৌশল
+  \item \textbf{GMRES:} residual $\|b - Ax\|$ সরাসরি সবচেয়ে ছোট করে
+  \end{itemize}
+\item<5-> সবাই একই সিস্টেমে: $A_i$, $b = (9, 9, 13)$, শুরু $x_0 = 0$।
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Krylov ১০. Conjugate Gradient (CG), প্রতিটা ধাপ}
+\vspace{-0.1cm}
+{\small শুরু: $x_0 = 0$, $r_0 = b = (9, 9, 13)$, প্রথম দিক $p_0 = r_0$।\; প্রতি ধাপে: ওই দিকে ঠিক যতটা দরকার ততটা যাও ($\alpha$), তারপর নতুন দিক বানাও যেটা আগের দিকগুলোর সাথে ``$A$-orthogonal'' ($\beta$)।}
+\begin{center}
+\renewcommand{\arraystretch}{1.12}\small
+\begin{tabular}{llll}
+\toprule & ধাপ 1 & ধাপ 2 & ধাপ 3\\\midrule
+$Ap$ & \uncover<2->{$(58,\;45,\;61)$} & \uncover<9->{$(-5.928,\;0.066,\;4.058)$} & \uncover<16->{$(-0.213,\;1.212,\;-0.692)$}\\
+$\alpha = \frac{r^Tr}{p^TAp}$ & \uncover<3->{$331/1720 = 0.192$} & \uncover<10->{$0.355$} & \uncover<17->{$0.261$}\\
+$x \leftarrow x + \alpha p$ & \uncover<4->{$(1.732,\;1.732,\;2.502)$} & \uncover<11->{$(1.026,\;1.914,\;3.039)$} & \uncover<18->{$\mathbf{(1,\;2,\;3)}$}\\
+$r \leftarrow r - \alpha Ap$ & \uncover<5->{$(-2.162,\;0.34,\;1.261)$} & \uncover<12->{$(-0.056,\;0.317,\;-0.181)$} & \uncover<19->{$(0,\;0,\;0)$}\\
+ভুল $\|r\|/\|b\|$ & \uncover<6->{$1.39\times10^{-1}$} & \uncover<13->{$2.03\times10^{-2}$} & \uncover<20->{$7\times10^{-18}\;\checkmark$}\\
+$\beta = \frac{r_{new}^Tr_{new}}{r^Tr}$ & \uncover<7->{$0.0193$} & \uncover<14->{$0.0213$} & \\
+$p \leftarrow r + \beta p$ & \uncover<8->{$(-1.988,\;0.514,\;1.512)$} & \uncover<15->{$(-0.098,\;0.328,\;-0.149)$} & \\
+\bottomrule\end{tabular}
+\end{center}
+\only<21>{\centering\small \textbf{3 ধাপে exact} ($n = 3$)। প্রতি ধাপে একটাই matrix-vector গুণ। code প্রতি ধাপে $p^TAp > 0$ যাচাই করে — না হলে ``needs positive definiteness''। benchmark: মাত্র 11.7\% matrix-এ চালানো যায়, কিন্তু তার 84.3\% solve।\par}
+\end{frame}
+
+\begin{frame}{Krylov ১১. BiCGSTAB, প্রতিটা ধাপ}
+\vspace{-0.1cm}
+{\small non-symmetric matrix-এর জন্য বানানো। প্রতি ধাপে দুই ভাগ: \textbf{(১)} BiCG-র মতো একটা দিকে $\alpha$ পরিমাণ যাওয়া $\rightarrow$ মাঝামাঝি residual $s$; \textbf{(২)} $s$-কে আরও ছোট করতে $\omega$ দিয়ে একটা ``stabilizing'' ধাপ। শুরু: $r_0 = b$, $\hat r = r_0$ (স্থির)।}
+\begin{center}
+\renewcommand{\arraystretch}{1.12}\footnotesize
+\begin{tabular}{llll}
+\toprule & ধাপ 1 & ধাপ 2 & ধাপ 3\\\midrule
+$\rho = \hat r^T r$ & \uncover<2->{$331$} & \uncover<11->{$10.52$} & \uncover<20->{$0.156$}\\
+$p$ & \uncover<3->{$(9,\;9,\;13)$} & \uncover<12->{$(-0.107,\;0.493,\;0.224)$} & \uncover<21->{$(-0.0038,\;0.0068,\;0.0084)$}\\
+$v = Ap$ & \uncover<4->{$(58,\;45,\;61)$} & \uncover<13->{$(0.288,\;1.863,\;0.788)$} & \uncover<22->{$\approx(0,\;0.024,\;0.030)$}\\
+$\alpha = \rho / \hat r^Tv$ & \uncover<5->{$0.192$} & \uncover<14->{$0.355$} & \uncover<23->{$0.261$}\\
+$s = r - \alpha v$ & \uncover<6->{$(-2.162,\;0.34,\;1.261)$} & \uncover<15->{$(-0.028,\;-0.068,\;0.066)$} & \uncover<24->{$\approx 0\;\checkmark$}\\
+$t = As$ & \uncover<7->{$(-7.045,\;-0.801,\;2.883)$} & \uncover<16->{$(-0.114,\;-0.299,\;0.237)$} & \\
+$\omega = \frac{t^Ts}{t^Tt}$ & \uncover<8->{$0.317$} & \uncover<17->{$0.247$} & \\
+$x \leftarrow x + \alpha p + \omega s$ & \uncover<9->{$(1.046,\;1.84,\;2.902)$} & \uncover<18->{$(1.001,\;1.998,\;2.998)$} & \uncover<25->{$\mathbf{(1,\;2,\;3)}$}\\
+ভুল & \uncover<10->{$3.80\times10^{-2}$} & \uncover<19->{$5.44\times10^{-4}$} & \uncover<26->{$<10^{-18}$}\\
+\bottomrule\end{tabular}
+\end{center}
+\only<27>{\centering\small ধাপ 3-এর প্রথম অর্ধেকেই $s \approx 0$ — সেখানেই থামা। প্রতি পূর্ণ ধাপে 2টা matrix-vector গুণ। symmetric matrix-এ ধাপ 1-এর $\alpha$ CG-র $\alpha$-এর সমান (0.192) — খেয়াল করো। benchmark: 97.3\% matrix-এ চলে, কিন্তু preconditioner ছাড়া মাত্র 37.8\% solve।\par}
+\end{frame}
+
+\begin{frame}{Krylov ১২. GMRES(30): Arnoldi ধাপে ধাপে}
+\begin{columns}[c]
+\column{0.34\textwidth}\centering
+\only<1>{\begin{tikzpicture}[scale=1.1,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-3.1) rectangle (2.7,1.1);
+\node[cell,dim] (H-0-0) at (0.000,0.000) {};
+\node[cell,dim] (H-0-1) at (0.900,0.000) {};
+\node[cell,dim] (H-0-2) at (1.800,0.000) {};
+\node[cell,dim] (H-1-0) at (0.000,-0.900) {};
+\node[cell,dim] (H-1-1) at (0.900,-0.900) {};
+\node[cell,dim] (H-1-2) at (1.800,-0.900) {};
+\node[cell,dim] (H-2-0) at (0.000,-1.800) {};
+\node[cell,dim] (H-2-1) at (0.900,-1.800) {};
+\node[cell,dim] (H-2-2) at (1.800,-1.800) {};
+\node[cell,dim] (H-3-0) at (0.000,-2.700) {};
+\node[cell,dim] (H-3-1) at (0.900,-2.700) {};
+\node[cell,dim] (H-3-2) at (1.800,-2.700) {};
+\draw[thick] (-0.380,0.470) -- (-0.510,0.470) -- (-0.510,-3.170) -- (-0.380,-3.170);
+\draw[thick] (2.180,0.470) -- (2.310,0.470) -- (2.310,-3.170) -- (2.180,-3.170);\node[font=\small\bfseries] at (0.9,0.75) {$H$ (Hessenberg)};
+\end{tikzpicture}}%
+\only<2>{\begin{tikzpicture}[scale=1.1,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-3.1) rectangle (2.7,1.1);
+\node[cell,hl] (H-0-0) at (0.000,0.000) {$5.196$};
+\node[cell,dim] (H-0-1) at (0.900,0.000) {};
+\node[cell,dim] (H-0-2) at (1.800,0.000) {};
+\node[cell,hl] (H-1-0) at (0.000,-0.900) {$0.721$};
+\node[cell,dim] (H-1-1) at (0.900,-0.900) {};
+\node[cell,dim] (H-1-2) at (1.800,-0.900) {};
+\node[cell,dim] (H-2-0) at (0.000,-1.800) {};
+\node[cell,dim] (H-2-1) at (0.900,-1.800) {};
+\node[cell,dim] (H-2-2) at (1.800,-1.800) {};
+\node[cell,dim] (H-3-0) at (0.000,-2.700) {};
+\node[cell,dim] (H-3-1) at (0.900,-2.700) {};
+\node[cell,dim] (H-3-2) at (1.800,-2.700) {};
+\draw[thick] (-0.380,0.470) -- (-0.510,0.470) -- (-0.510,-3.170) -- (-0.380,-3.170);
+\draw[thick] (2.180,0.470) -- (2.310,0.470) -- (2.310,-3.170) -- (2.180,-3.170);\node[font=\small\bfseries] at (0.9,0.75) {$H$ (Hessenberg)};
+\end{tikzpicture}}%
+\only<3>{\begin{tikzpicture}[scale=1.1,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-3.1) rectangle (2.7,1.1);
+\node[cell,] (H-0-0) at (0.000,0.000) {$5.196$};
+\node[cell,hl] (H-0-1) at (0.900,0.000) {$0.721$};
+\node[cell,dim] (H-0-2) at (1.800,0.000) {};
+\node[cell,] (H-1-0) at (0.000,-0.900) {$0.721$};
+\node[cell,hl] (H-1-1) at (0.900,-0.900) {$2.915$};
+\node[cell,dim] (H-1-2) at (1.800,-0.900) {};
+\node[cell,dim] (H-2-0) at (0.000,-1.800) {};
+\node[cell,hl] (H-2-1) at (0.900,-1.800) {$0.411$};
+\node[cell,dim] (H-2-2) at (1.800,-1.800) {};
+\node[cell,dim] (H-3-0) at (0.000,-2.700) {};
+\node[cell,dim] (H-3-1) at (0.900,-2.700) {};
+\node[cell,dim] (H-3-2) at (1.800,-2.700) {};
+\draw[thick] (-0.380,0.470) -- (-0.510,0.470) -- (-0.510,-3.170) -- (-0.380,-3.170);
+\draw[thick] (2.180,0.470) -- (2.310,0.470) -- (2.310,-3.170) -- (2.180,-3.170);\node[font=\small\bfseries] at (0.9,0.75) {$H$ (Hessenberg)};
+\end{tikzpicture}}%
+\only<4>{\begin{tikzpicture}[scale=1.1,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-3.1) rectangle (2.7,1.1);
+\node[cell,] (H-0-0) at (0.000,0.000) {$5.196$};
+\node[cell,] (H-0-1) at (0.900,0.000) {$0.721$};
+\node[cell,hl] (H-0-2) at (1.800,0.000) {$0$};
+\node[cell,] (H-1-0) at (0.000,-0.900) {$0.721$};
+\node[cell,] (H-1-1) at (0.900,-0.900) {$2.915$};
+\node[cell,hl] (H-1-2) at (1.800,-0.900) {$0.411$};
+\node[cell,dim] (H-2-0) at (0.000,-1.800) {};
+\node[cell,] (H-2-1) at (0.900,-1.800) {$0.411$};
+\node[cell,hl] (H-2-2) at (1.800,-1.800) {$3.889$};
+\node[cell,dim] (H-3-0) at (0.000,-2.700) {};
+\node[cell,dim] (H-3-1) at (0.900,-2.700) {};
+\node[cell,hl] (H-3-2) at (1.800,-2.700) {$0$};
+\draw[thick] (-0.380,0.470) -- (-0.510,0.470) -- (-0.510,-3.170) -- (-0.380,-3.170);
+\draw[thick] (2.180,0.470) -- (2.310,0.470) -- (2.310,-3.170) -- (2.180,-3.170);\node[font=\small\bfseries] at (0.9,0.75) {$H$ (Hessenberg)};
+\end{tikzpicture}}%
+\only<5>{\begin{tikzpicture}[scale=1.1,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-3.1) rectangle (2.7,1.1);
+\node[cell,] (H-0-0) at (0.000,0.000) {$5.196$};
+\node[cell,] (H-0-1) at (0.900,0.000) {$0.721$};
+\node[cell,hl] (H-0-2) at (1.800,0.000) {$0$};
+\node[cell,] (H-1-0) at (0.000,-0.900) {$0.721$};
+\node[cell,] (H-1-1) at (0.900,-0.900) {$2.915$};
+\node[cell,hl] (H-1-2) at (1.800,-0.900) {$0.411$};
+\node[cell,dim] (H-2-0) at (0.000,-1.800) {};
+\node[cell,] (H-2-1) at (0.900,-1.800) {$0.411$};
+\node[cell,hl] (H-2-2) at (1.800,-1.800) {$3.889$};
+\node[cell,dim] (H-3-0) at (0.000,-2.700) {};
+\node[cell,dim] (H-3-1) at (0.900,-2.700) {};
+\node[cell,hl] (H-3-2) at (1.800,-2.700) {$0$};
+\draw[thick] (-0.380,0.470) -- (-0.510,0.470) -- (-0.510,-3.170) -- (-0.380,-3.170);
+\draw[thick] (2.180,0.470) -- (2.310,0.470) -- (2.310,-3.170) -- (2.180,-3.170);\node[font=\small\bfseries] at (0.9,0.75) {$H$ (Hessenberg)};
+\end{tikzpicture}}%
+
+\column{0.64\textwidth}
+\begin{overlayarea}{\linewidth}{5.6cm}
+\only<1>{\textbf{GMRES:} residual সরাসরি সবচেয়ে ছোট করে।\par\vspace{0.1cm} \textbf{Arnoldi process:} Krylov subspace-এর জন্য একে একে orthonormal (পরস্পর লম্ব, দৈর্ঘ্য 1) basis vector $v_1, v_2, \dots$ বানায়, আর সংখ্যাগুলো একটা ছোট matrix $H$-এ জমায়।\par\vspace{0.1cm} শুরু: $v_1 = b/\|b\| = (0.495, 0.495, 0.715)$, $\|b\| = 18.19$}
+\only<2>{\textbf{ধাপ 1:} $w = Av_1$\par $h_{11} = w^Tv_1 = 5.196$ $\rightarrow$ $w \leftarrow w - h_{11}v_1$ ($v_1$-এর অংশ বাদ)\par $h_{21} = \|w\| = 0.721$, $v_2 = w/h_{21} = (0.856, -0.135, -0.499)$\par\vspace{0.1cm} ছোট least-squares: $\min_y \|\,\|b\|e_1 - Hy\,\|$ $\Rightarrow$ $x_1 = (1.699, 1.699, 2.454)$, ভুল $1.38\times10^{-1}$}
+\only<3>{\textbf{ধাপ 2:} $w = Av_2$, তারপর $v_1$ আর $v_2$ দুটোর অংশই বাদ:\par $h_{12} = 0.721$, $h_{22} = 2.915$, $h_{32} = 0.411$\par $v_3 = (-0.151, 0.859, -0.490)$\par\vspace{0.1cm} least-squares (এখন 3$\times$2): $x_2 = (1.040, 1.910, 3.026)$, ভুল $2.01\times10^{-2}$}
+\only<4>{\textbf{ধাপ 3:} $h_{13} = 0$, $h_{23} = 0.411$, $h_{33} = 3.889$, আর $h_{43} = 0$ — নতুন দিক আর নেই, subspace পুরো ভরে গেছে।\par\vspace{0.1cm} least-squares: \gr{$x_3 = (1, 2, 3)$}, ভুল $5\times10^{-16}$ \cmark\par\vspace{0.1cm}{\small $H$ এখানে tridiagonal কারণ $A$ symmetric। non-symmetric হলে উপরের ত্রিভুজ পুরো ভরত।}}
+\only<5>{\textbf{``(30)'' মানে restart:} প্রতি ধাপে একটা করে $v$ জমাতে হয় — memory আর কাজ দুটোই বাড়ে। তাই 30টা vector হলেই সব মুছে, তখনকার $x$ থেকে আবার শুরু।\par\vspace{0.1cm} এখানে 3 ধাপেই শেষ, restart লাগেনি। কিন্তু কঠিন matrix-এ restart-এ তথ্য হারায় বলে GMRES(30) আটকে যেতে পারে।\par\vspace{0.1cm}{\small benchmark: 97.3\% matrix-এ চলে, preconditioner ছাড়া 26.6\% solve।}}
+\end{overlayarea}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Preconditioned ১৩. ILU factorization: fill-in ফেলে দেওয়া}
+\begin{columns}[c]
+\column{0.5\textwidth}\centering
+\only<1>{\begin{tikzpicture}[scale=1.05,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-2.8) rectangle (6.3,1.0);
+\node[cell,] (L-0-0) at (0.000,0.000) {$1$};
+\node[cell,] (L-0-1) at (0.780,0.000) {};
+\node[cell,] (L-0-2) at (1.560,0.000) {};
+\node[cell,dim] (L-1-0) at (0.000,-0.780) {$?$};
+\node[cell,] (L-1-1) at (0.780,-0.780) {$1$};
+\node[cell,] (L-1-2) at (1.560,-0.780) {};
+\node[cell,dim] (L-2-0) at (0.000,-1.560) {$?$};
+\node[cell,dim] (L-2-1) at (0.780,-1.560) {$?$};
+\node[cell,] (L-2-2) at (1.560,-1.560) {$1$};
+\draw[thick] (-0.320,0.410) -- (-0.450,0.410) -- (-0.450,-1.970) -- (-0.320,-1.970);
+\draw[thick] (1.880,0.410) -- (2.010,0.410) -- (2.010,-1.970) -- (1.880,-1.970);
+\node[cell,] (U-0-0) at (3.600,0.000) {$4$};
+\node[cell,] (U-0-1) at (4.380,0.000) {$1$};
+\node[cell,] (U-0-2) at (5.160,0.000) {$1$};
+\node[cell,] (U-1-0) at (3.600,-0.780) {$1$};
+\node[cell,] (U-1-1) at (4.380,-0.780) {$4$};
+\node[cell,bad] (U-1-2) at (5.160,-0.780) {$0$};
+\node[cell,] (U-2-0) at (3.600,-1.560) {$1$};
+\node[cell,bad] (U-2-1) at (4.380,-1.560) {$0$};
+\node[cell,] (U-2-2) at (5.160,-1.560) {$4$};
+\draw[thick] (3.280,0.410) -- (3.150,0.410) -- (3.150,-1.970) -- (3.280,-1.970);
+\draw[thick] (5.480,0.410) -- (5.610,0.410) -- (5.610,-1.970) -- (5.480,-1.970);
+\node[font=\small\bfseries,text=LSteal] at (0.78,0.75) {$L$};\node[font=\small\bfseries,text=LSgold] at (4.38,0.75) {$U$};\node at (2.75,-0.78) {\Large$\cdot$};
+
+\end{tikzpicture}}%
+\only<2>{\begin{tikzpicture}[scale=1.05,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-2.8) rectangle (6.3,1.0);
+\node[cell,] (L-0-0) at (0.000,0.000) {$1$};
+\node[cell,] (L-0-1) at (0.780,0.000) {};
+\node[cell,] (L-0-2) at (1.560,0.000) {};
+\node[cell,hl] (L-1-0) at (0.000,-0.780) {$0.25$};
+\node[cell,] (L-1-1) at (0.780,-0.780) {$1$};
+\node[cell,] (L-1-2) at (1.560,-0.780) {};
+\node[cell,dim] (L-2-0) at (0.000,-1.560) {$?$};
+\node[cell,dim] (L-2-1) at (0.780,-1.560) {$?$};
+\node[cell,] (L-2-2) at (1.560,-1.560) {$1$};
+\draw[thick] (-0.320,0.410) -- (-0.450,0.410) -- (-0.450,-1.970) -- (-0.320,-1.970);
+\draw[thick] (1.880,0.410) -- (2.010,0.410) -- (2.010,-1.970) -- (1.880,-1.970);
+\node[cell,] (U-0-0) at (3.600,0.000) {$4$};
+\node[cell,] (U-0-1) at (4.380,0.000) {$1$};
+\node[cell,] (U-0-2) at (5.160,0.000) {$1$};
+\node[cell,] (U-1-0) at (3.600,-0.780) {$0$};
+\node[cell,] (U-1-1) at (4.380,-0.780) {$3.75$};
+\node[cell,zero] (U-1-2) at (5.160,-0.780) {$-0.25$};
+\node[cell,] (U-2-0) at (3.600,-1.560) {$1$};
+\node[cell,] (U-2-1) at (4.380,-1.560) {$0$};
+\node[cell,] (U-2-2) at (5.160,-1.560) {$4$};
+\draw[thick] (3.280,0.410) -- (3.150,0.410) -- (3.150,-1.970) -- (3.280,-1.970);
+\draw[thick] (5.480,0.410) -- (5.610,0.410) -- (5.610,-1.970) -- (5.480,-1.970);
+\node[font=\small\bfseries,text=LSteal] at (0.78,0.75) {$L$};\node[font=\small\bfseries,text=LSgold] at (4.38,0.75) {$U$};\node at (2.75,-0.78) {\Large$\cdot$};
+
+\end{tikzpicture}}%
+\only<3>{\begin{tikzpicture}[scale=1.05,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-2.8) rectangle (6.3,1.0);
+\node[cell,] (L-0-0) at (0.000,0.000) {$1$};
+\node[cell,] (L-0-1) at (0.780,0.000) {};
+\node[cell,] (L-0-2) at (1.560,0.000) {};
+\node[cell,] (L-1-0) at (0.000,-0.780) {$0.25$};
+\node[cell,] (L-1-1) at (0.780,-0.780) {$1$};
+\node[cell,] (L-1-2) at (1.560,-0.780) {};
+\node[cell,dim] (L-2-0) at (0.000,-1.560) {$?$};
+\node[cell,dim] (L-2-1) at (0.780,-1.560) {$?$};
+\node[cell,] (L-2-2) at (1.560,-1.560) {$1$};
+\draw[thick] (-0.320,0.410) -- (-0.450,0.410) -- (-0.450,-1.970) -- (-0.320,-1.970);
+\draw[thick] (1.880,0.410) -- (2.010,0.410) -- (2.010,-1.970) -- (1.880,-1.970);
+\node[cell,] (U-0-0) at (3.600,0.000) {$4$};
+\node[cell,] (U-0-1) at (4.380,0.000) {$1$};
+\node[cell,] (U-0-2) at (5.160,0.000) {$1$};
+\node[cell,] (U-1-0) at (3.600,-0.780) {$0$};
+\node[cell,] (U-1-1) at (4.380,-0.780) {$3.75$};
+\node[cell,bad] (U-1-2) at (5.160,-0.780) {$\cancel{0}$};
+\node[cell,] (U-2-0) at (3.600,-1.560) {$1$};
+\node[cell,] (U-2-1) at (4.380,-1.560) {$0$};
+\node[cell,] (U-2-2) at (5.160,-1.560) {$4$};
+\draw[thick] (3.280,0.410) -- (3.150,0.410) -- (3.150,-1.970) -- (3.280,-1.970);
+\draw[thick] (5.480,0.410) -- (5.610,0.410) -- (5.610,-1.970) -- (5.480,-1.970);
+\node[font=\small\bfseries,text=LSteal] at (0.78,0.75) {$L$};\node[font=\small\bfseries,text=LSgold] at (4.38,0.75) {$U$};\node at (2.75,-0.78) {\Large$\cdot$};
+
+\end{tikzpicture}}%
+\only<4>{\begin{tikzpicture}[scale=1.05,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-2.8) rectangle (6.3,1.0);
+\node[cell,] (L-0-0) at (0.000,0.000) {$1$};
+\node[cell,] (L-0-1) at (0.780,0.000) {};
+\node[cell,] (L-0-2) at (1.560,0.000) {};
+\node[cell,] (L-1-0) at (0.000,-0.780) {$0.25$};
+\node[cell,] (L-1-1) at (0.780,-0.780) {$1$};
+\node[cell,] (L-1-2) at (1.560,-0.780) {};
+\node[cell,hl] (L-2-0) at (0.000,-1.560) {$0.25$};
+\node[cell,bad] (L-2-1) at (0.780,-1.560) {$0$};
+\node[cell,] (L-2-2) at (1.560,-1.560) {$1$};
+\draw[thick] (-0.320,0.410) -- (-0.450,0.410) -- (-0.450,-1.970) -- (-0.320,-1.970);
+\draw[thick] (1.880,0.410) -- (2.010,0.410) -- (2.010,-1.970) -- (1.880,-1.970);
+\node[cell,] (U-0-0) at (3.600,0.000) {$4$};
+\node[cell,] (U-0-1) at (4.380,0.000) {$1$};
+\node[cell,] (U-0-2) at (5.160,0.000) {$1$};
+\node[cell,] (U-1-0) at (3.600,-0.780) {$0$};
+\node[cell,] (U-1-1) at (4.380,-0.780) {$3.75$};
+\node[cell,bad] (U-1-2) at (5.160,-0.780) {$0$};
+\node[cell,] (U-2-0) at (3.600,-1.560) {$0$};
+\node[cell,bad] (U-2-1) at (4.380,-1.560) {$0$};
+\node[cell,ok] (U-2-2) at (5.160,-1.560) {$3.75$};
+\draw[thick] (3.280,0.410) -- (3.150,0.410) -- (3.150,-1.970) -- (3.280,-1.970);
+\draw[thick] (5.480,0.410) -- (5.610,0.410) -- (5.610,-1.970) -- (5.480,-1.970);
+\node[font=\small\bfseries,text=LSteal] at (0.78,0.75) {$L$};\node[font=\small\bfseries,text=LSgold] at (4.38,0.75) {$U$};\node at (2.75,-0.78) {\Large$\cdot$};
+
+\end{tikzpicture}}%
+\only<5>{\begin{tikzpicture}[scale=1.05,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-2.8) rectangle (6.3,1.0);
+\node[cell,] (L-0-0) at (0.000,0.000) {$1$};
+\node[cell,] (L-0-1) at (0.780,0.000) {};
+\node[cell,] (L-0-2) at (1.560,0.000) {};
+\node[cell,] (L-1-0) at (0.000,-0.780) {$0.25$};
+\node[cell,] (L-1-1) at (0.780,-0.780) {$1$};
+\node[cell,] (L-1-2) at (1.560,-0.780) {};
+\node[cell,] (L-2-0) at (0.000,-1.560) {$0.25$};
+\node[cell,] (L-2-1) at (0.780,-1.560) {$0$};
+\node[cell,] (L-2-2) at (1.560,-1.560) {$1$};
+\draw[thick] (-0.320,0.410) -- (-0.450,0.410) -- (-0.450,-1.970) -- (-0.320,-1.970);
+\draw[thick] (1.880,0.410) -- (2.010,0.410) -- (2.010,-1.970) -- (1.880,-1.970);
+\node[cell,] (U-0-0) at (3.600,0.000) {$4$};
+\node[cell,] (U-0-1) at (4.380,0.000) {$1$};
+\node[cell,] (U-0-2) at (5.160,0.000) {$1$};
+\node[cell,] (U-1-0) at (3.600,-0.780) {$0$};
+\node[cell,] (U-1-1) at (4.380,-0.780) {$3.75$};
+\node[cell,] (U-1-2) at (5.160,-0.780) {$0$};
+\node[cell,] (U-2-0) at (3.600,-1.560) {$0$};
+\node[cell,] (U-2-1) at (4.380,-1.560) {$0$};
+\node[cell,] (U-2-2) at (5.160,-1.560) {$3.75$};
+\draw[thick] (3.280,0.410) -- (3.150,0.410) -- (3.150,-1.970) -- (3.280,-1.970);
+\draw[thick] (5.480,0.410) -- (5.610,0.410) -- (5.610,-1.970) -- (5.480,-1.970);
+\node[font=\small\bfseries,text=LSteal] at (0.78,0.75) {$L$};\node[font=\small\bfseries,text=LSgold] at (4.38,0.75) {$U$};\node at (2.75,-0.78) {\Large$\cdot$};
+
+\end{tikzpicture}}%
+
+\column{0.48\textwidth}
+\begin{overlayarea}{\linewidth}{5.6cm}
+\only<1>{\textbf{ILU (Incomplete LU):} LU-র মতোই, কিন্তু \emph{কিছু} নতুন entry (fill-in) ফেলে দেয়। ফলাফল সস্তা, কিন্তু আনুমানিক: $LU \approx A$।\par\vspace{0.1cm} এখানে সবচেয়ে সরল নিয়ম \textbf{ILU(0)}: $A$-তে যেখানে $0$ ছিল (ধূসর), সেখানে কোনো নতুন entry রাখা যাবে না।}
+\only<2>{$\ell_{21} = 1/4 = 0.25$। row 2 $\leftarrow$ row 2 $- 0.25 \times$ row 1 $= (0, 3.75, \rd{-0.25})$\par\vspace{0.1cm} $(2,3)$-এ আগে $0$ ছিল, এখন $-0.25$ — এটা \rd{fill-in}।}
+\only<3>{ILU(0) নিয়মে এই fill-in \textbf{ফেলে দিই}: $u_{23} = 0$।}
+\only<4>{row 3: $\ell_{31} = 0.25$ $\rightarrow$ $(0, -0.25, 3.75)$। আবার $(3,2)$-এ fill-in, ফেলে দিই। তাই $\ell_{32} = 0$ আর কিছু বাদ দিতে হয় না।\par\vspace{0.1cm} $U$-এর শেষ ঘর $3.75$।}
+\only<5>{\textbf{যাচাই:} $LU = \begin{pmatrix}4&1&1\\1&4&\rd{0.25}\\1&\rd{0.25}&4\end{pmatrix} \ne A$ — ঠিক ফেলে দেওয়া দুই জায়গায় $0.25$ পার্থক্য।\par\vspace{0.1cm} $M = LU$ হলো preconditioner: $A$-এর কাছাকাছি, কিন্তু solve করা সস্তা।\par\vspace{0.1cm}{\small \textbf{সৎ কথা:} project-এর \texttt{spilu} (SuperLU) ILU(0) না — ছোট মানের entry ফেলে (\texttt{drop\_tol} $= 10^{-3}$), আর ব্যর্থ হলে আরও ঢিলা নিয়মে আবার চেষ্টা করে (retry ladder)। এই ছোট matrix-এ সে কিছুই ফেলত না, তাই ধারণাটা দেখাতে ILU(0) নিলাম।}}
+\end{overlayarea}
+\end{columns}
+\end{frame}
+
+
+\begin{frame}{Preconditioned ১৪. ILU only: শুধু $M$ দিয়ে একবার solve}
+\begin{columns}[T]
+\column{0.5\textwidth}
+\textbf{ধারণা:} $M = LU \approx A$, তাই $x \approx M^{-1}b$ — কোনো iteration ছাড়া।\par\vspace{0.2cm}
+\uncover<2->{\textbf{Forward} $Ly = b$:\par $y_1 = 9$,\; $y_2 = 9 - 0.25\cdot 9 = 6.75$,\; $y_3 = 13 - 0.25\cdot 9 = 10.75$\par\vspace{0.15cm}}
+\uncover<3->{\textbf{Back} $Ux = y$:\par $x_3 = 10.75/3.75 = 2.867$,\; $x_2 = 6.75/3.75 = 1.8$\par $x_1 = (9 - 1.8 - 2.867)/4 = 1.083$\par\vspace{0.15cm}}
+\uncover<4->{$x = (1.083,\; 1.8,\; 2.867)$ — আসল $(1, 2, 3)$-এর কাছে, কিন্তু সমান না।}
+\column{0.48\textwidth}
+\uncover<5->{\textbf{Harness-এর বিচার:}\par
+$r = b - Ax = (0,\; 0.717,\; 0.45)$\par
+$\|r\|/\|b\| = 4.65\times10^{-2}$\par\vspace{0.1cm}
+$4.65\times10^{-2} > 10^{-8}$ \xmark\par\vspace{0.2cm}}
+\uncover<6->{\begin{alertblock}{status: inaccurate}
+method দাবি করে ``শেষ'', কিন্তু residual বলে না। benchmark-এর outcome chart-এ ILU only-র বিশাল \rd{লাল} bar ঠিক এটাই: 736টায় চলে, মাত্র 79টা solve (10.7\%)।
+\end{alertblock}}
+\uncover<7->{\small এটা একটা \textbf{control}: preconditioner একা কতটা করে, আর Krylov method উপরে কতটা যোগ করে — আলাদা করে মাপার জন্য।}
+\end{columns}
+\end{frame}
+
+
+\begin{frame}{Preconditioner কেন কাজ করে: eigenvalue গুচ্ছ}
+\begin{center}
+\begin{tikzpicture}[scale=1.25]
+\draw[->,thick,LSgray] (0,0) -- (7,0) node[right,font=\scriptsize] {eigenvalue};
+\foreach \t in {0,1,2,3,4,5,6} {\draw[LSgray] (\t,-0.07) -- (\t,0.07); \node[below,font=\tiny,text=LSgray] at (\t,-0.07) {\t};}
+\uncover<1->{\foreach \e in {2.586,4,5.414} {\fill[LSblue] (\e,0.45) circle (2.5pt);}
+\node[font=\scriptsize,text=LSblue,anchor=west] at (5.6,0.45) {$A$: 2.59, 4, 5.41};}
+\uncover<2->{\foreach \e in {0.933,1,1.067} {\fill[LSgreen] (\e,0.9) circle (2.5pt);}
+\node[font=\scriptsize,text=LSgreen,anchor=west] at (1.3,0.9) {$M^{-1}A$: 0.93, 1, 1.07};}
+\end{tikzpicture}
+\end{center}
+\begin{itemize}
+\item<1-> Krylov method-এর গতি নির্ভর করে eigenvalue কতটা ছড়ানো তার উপর। $A$-এর eigenvalue 2.6 থেকে 5.4 পর্যন্ত ছড়ানো।
+\item<2-> $M^{-1}A$-এর সব eigenvalue 1-এর গা ঘেঁষে। $M^{-1}A \approx I$ — identity-র সিস্টেম solve করা সবচেয়ে সহজ।
+\item<3-> তাই preconditioned method প্রতি ধাপে অনেক বেশি এগোয়। পরের তিন পাতায় সেটাই দেখব। প্রতি ধাপে বাড়তি খরচ: একবার $M^{-1}v$, মানে দুইটা ত্রিভুজ solve।
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Preconditioned ১৫. ILU-BiCGSTAB, প্রতিটা ধাপ}
+\vspace{-0.1cm}
+{\small BiCGSTAB-এর সব ধাপ একই, শুধু দিক ($p$) আর মাঝামাঝি residual ($s$) ব্যবহারের আগে $M^{-1}$ প্রয়োগ। শুরু একই: $r_0 = b$।}
+\begin{center}
+\renewcommand{\arraystretch}{1.12}\footnotesize
+\begin{tabular}{llll}
+\toprule & ধাপ 1 & ধাপ 2 & ধাপ 3\\\midrule
+$\hat p = M^{-1}p$ & \uncover<2->{$(1.083,\;1.8,\;2.867)$} & \uncover<11->{$(-0.0028,\;0.0016,\;0.0088)$} & \\
+$v = A\hat p$ & \uncover<3->{$(9,\;8.283,\;12.55)$} & \uncover<12->{$(-0.0009,\;0.0034,\;0.0324)$} & \\
+$\alpha$ & \uncover<4->{$1.039$} & \uncover<13->{$1.014$} & \uncover<20->{$0.954$}\\
+$s = r - \alpha v$ & \uncover<5->{$(-0.347,\;0.397,\;-0.034)$} & \uncover<14->{$(0,\;0.0011,\;-0.0007)$} & \uncover<21->{$\approx 0\;\checkmark$}\\
+$\hat s = M^{-1}s$ & \uncover<6->{$(-0.123,\;0.129,\;0.014)$} & \uncover<15->{$(0,\;0.0003,\;-0.0002)$} & \\
+$\omega$ & \uncover<7->{$0.997$} & \uncover<16->{$0.941$} & \\
+$x \leftarrow x + \alpha\hat p + \omega\hat s$ & \uncover<8->{$(1.003,\;1.998,\;2.991)$} & \uncover<17->{$(1.000,\;2.000,\;3.000)$} & \uncover<22->{$\mathbf{(1,\;2,\;3)}$}\\
+ভুল (ILU সহ) & \uncover<9->{$1.78\times10^{-3}$} & \uncover<18->{$1.73\times10^{-6}$} & \uncover<23->{$<10^{-20}$}\\
+ভুল (ILU ছাড়া) & \uncover<10->{$3.80\times10^{-2}$} & \uncover<19->{$5.44\times10^{-4}$} & \uncover<24->{$<10^{-18}$}\\
+\bottomrule\end{tabular}
+\end{center}
+\only<25>{\centering\small শেষ দুই row তুলনা করো: ধাপ 1-এর পরেই ভুল $3.8\times10^{-2}$ থেকে নেমে $1.8\times10^{-3}$ — প্রায় 20 গুণ ভালো, ধাপ 2-এ 300 গুণ। benchmark: 736টায় চলে, 616টা solve (83.7\%) — preconditioner ছাড়া BiCGSTAB-এর 37.8\%-এর দ্বিগুণেরও বেশি।\par}
+\end{frame}
+
+\begin{frame}{Preconditioned ১৬. ILU-GMRES(30)}
+\begin{columns}[c]
+\column{0.34\textwidth}\centering
+\only<1>{\begin{tikzpicture}[scale=1.1,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-3.1) rectangle (2.7,1.1);
+\node[cell,dim] (H-0-0) at (0.000,0.000) {};
+\node[cell,dim] (H-0-1) at (0.900,0.000) {};
+\node[cell,dim] (H-0-2) at (1.800,0.000) {};
+\node[cell,dim] (H-1-0) at (0.000,-0.900) {};
+\node[cell,dim] (H-1-1) at (0.900,-0.900) {};
+\node[cell,dim] (H-1-2) at (1.800,-0.900) {};
+\node[cell,dim] (H-2-0) at (0.000,-1.800) {};
+\node[cell,dim] (H-2-1) at (0.900,-1.800) {};
+\node[cell,dim] (H-2-2) at (1.800,-1.800) {};
+\node[cell,dim] (H-3-0) at (0.000,-2.700) {};
+\node[cell,dim] (H-3-1) at (0.900,-2.700) {};
+\node[cell,dim] (H-3-2) at (1.800,-2.700) {};
+\draw[thick] (-0.380,0.470) -- (-0.510,0.470) -- (-0.510,-3.170) -- (-0.380,-3.170);
+\draw[thick] (2.180,0.470) -- (2.310,0.470) -- (2.310,-3.170) -- (2.180,-3.170);\node[font=\small\bfseries] at (0.9,0.75) {$H$ ($M^{-1}A$-এর)};
+\end{tikzpicture}}%
+\only<2>{\begin{tikzpicture}[scale=1.1,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-3.1) rectangle (2.7,1.1);
+\node[cell,hl] (H-0-0) at (0.000,0.000) {$0.952$};
+\node[cell,dim] (H-0-1) at (0.900,0.000) {};
+\node[cell,dim] (H-0-2) at (1.800,0.000) {};
+\node[cell,hl] (H-1-0) at (0.000,-0.900) {$0.047$};
+\node[cell,dim] (H-1-1) at (0.900,-0.900) {};
+\node[cell,dim] (H-1-2) at (1.800,-0.900) {};
+\node[cell,dim] (H-2-0) at (0.000,-1.800) {};
+\node[cell,dim] (H-2-1) at (0.900,-1.800) {};
+\node[cell,dim] (H-2-2) at (1.800,-1.800) {};
+\node[cell,dim] (H-3-0) at (0.000,-2.700) {};
+\node[cell,dim] (H-3-1) at (0.900,-2.700) {};
+\node[cell,dim] (H-3-2) at (1.800,-2.700) {};
+\draw[thick] (-0.380,0.470) -- (-0.510,0.470) -- (-0.510,-3.170) -- (-0.380,-3.170);
+\draw[thick] (2.180,0.470) -- (2.310,0.470) -- (2.310,-3.170) -- (2.180,-3.170);\node[font=\small\bfseries] at (0.9,0.75) {$H$ ($M^{-1}A$-এর)};
+\end{tikzpicture}}%
+\only<3>{\begin{tikzpicture}[scale=1.1,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-3.1) rectangle (2.7,1.1);
+\node[cell,] (H-0-0) at (0.000,0.000) {$0.952$};
+\node[cell,hl] (H-0-1) at (0.900,0.000) {$0.028$};
+\node[cell,dim] (H-0-2) at (1.800,0.000) {};
+\node[cell,] (H-1-0) at (0.000,-0.900) {$0.047$};
+\node[cell,hl] (H-1-1) at (0.900,-0.900) {$1.002$};
+\node[cell,dim] (H-1-2) at (1.800,-0.900) {};
+\node[cell,dim] (H-2-0) at (0.000,-1.800) {};
+\node[cell,hl] (H-2-1) at (0.900,-1.800) {$0.033$};
+\node[cell,dim] (H-2-2) at (1.800,-1.800) {};
+\node[cell,dim] (H-3-0) at (0.000,-2.700) {};
+\node[cell,dim] (H-3-1) at (0.900,-2.700) {};
+\node[cell,dim] (H-3-2) at (1.800,-2.700) {};
+\draw[thick] (-0.380,0.470) -- (-0.510,0.470) -- (-0.510,-3.170) -- (-0.380,-3.170);
+\draw[thick] (2.180,0.470) -- (2.310,0.470) -- (2.310,-3.170) -- (2.180,-3.170);\node[font=\small\bfseries] at (0.9,0.75) {$H$ ($M^{-1}A$-এর)};
+\end{tikzpicture}}%
+\only<4>{\begin{tikzpicture}[scale=1.1,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-3.1) rectangle (2.7,1.1);
+\node[cell,] (H-0-0) at (0.000,0.000) {$0.952$};
+\node[cell,] (H-0-1) at (0.900,0.000) {$0.028$};
+\node[cell,hl] (H-0-2) at (1.800,0.000) {$0.012$};
+\node[cell,] (H-1-0) at (0.000,-0.900) {$0.047$};
+\node[cell,] (H-1-1) at (0.900,-0.900) {$1.002$};
+\node[cell,hl] (H-1-2) at (1.800,-0.900) {$0.028$};
+\node[cell,dim] (H-2-0) at (0.000,-1.800) {};
+\node[cell,] (H-2-1) at (0.900,-1.800) {$0.033$};
+\node[cell,hl] (H-2-2) at (1.800,-1.800) {$1.046$};
+\node[cell,dim] (H-3-0) at (0.000,-2.700) {};
+\node[cell,dim] (H-3-1) at (0.900,-2.700) {};
+\node[cell,hl] (H-3-2) at (1.800,-2.700) {$0$};
+\draw[thick] (-0.380,0.470) -- (-0.510,0.470) -- (-0.510,-3.170) -- (-0.380,-3.170);
+\draw[thick] (2.180,0.470) -- (2.310,0.470) -- (2.310,-3.170) -- (2.180,-3.170);\node[font=\small\bfseries] at (0.9,0.75) {$H$ ($M^{-1}A$-এর)};
+\end{tikzpicture}}%
+
+\column{0.64\textwidth}
+\begin{overlayarea}{\linewidth}{5.6cm}
+\only<1>{\textbf{ILU-GMRES(30):} একই Arnoldi, কিন্তু $A$-এর বদলে $M^{-1}A$-এর উপর, আর শুরু $M^{-1}b$ থেকে।\par\vspace{0.1cm} প্রতি ধাপে: $w = M^{-1}(Av_j)$, তারপর আগের সব $v$-এর অংশ বাদ।\par\vspace{0.1cm}{\small (এটা left preconditioning-এর textbook রূপ। scipy-র ভেতরের বিন্যাস একটু আলাদা হতে পারে, ধারণা একই।)}}
+\only<2>{\textbf{ধাপ 1:} $h_{11} = 0.952$, $h_{21} = 0.047$\par $x_1 = (1.135, 1.886, 3.003)$\par আসল ভুল $3.06\times10^{-2}$ \;{\small (ILU ছাড়া: $1.38\times10^{-1}$)}}
+\only<3>{\textbf{ধাপ 2:} $h_{12} = 0.028$, $h_{22} = 1.002$, $h_{32} = 0.033$\par $x_2 = (1.003, 2.003, 2.997)$\par আসল ভুল $1.26\times10^{-3}$ \;{\small (ILU ছাড়া: $2.01\times10^{-2}$)}}
+\only<4>{\textbf{ধাপ 3:} \gr{$x_3 = (1, 2, 3)$} \cmark\par\vspace{0.15cm} \textbf{$H$-টা দেখো:} diagonal-এ প্রায় 1, বাকি সব প্রায় 0 — প্রায় identity! কারণ $M^{-1}A \approx I$। আগের GMRES-এর $H$-এ diagonal ছিল 5.2, 2.9, 3.9।\par\vspace{0.1cm}{\small benchmark: 736টায় চলে, 602টা solve (81.8\%)। PETSc-এর default configuration এটাই।}}
+\end{overlayarea}
+\end{columns}
+\end{frame}
+
+
+\begin{frame}{Preconditioned ১৭. ILU-Krylov (dispatched): আগে একটা প্রশ্ন}
+\begin{center}
+\begin{tikzpicture}[node distance=0.6cm and 1.4cm, every node/.style={font=\small}]
+\node[box] (a) {$A$, $b$};
+\node[box, right=of a] (ilu) {ILU বানাও\\$M = LU$};
+\node[draw=LSgold, fill=LSlightgold, diamond, aspect=2.2, inner sep=1pt, right=of ilu] (q) {$A = A^T$?};
+\node[box, above right=0.3cm and 1.2cm of q] (cg) {ILU-CG (PCG)};
+\node[box, below right=0.3cm and 1.2cm of q] (bi) {ILU-BiCGSTAB};
+\draw[-{Stealth},thick] (a) -- (ilu);
+\draw[-{Stealth},thick] (ilu) -- (q);
+\uncover<2->{\draw[-{Stealth},thick,LSgreen] (q) -- node[above left,font=\scriptsize] {হ্যাঁ} (cg);}
+\uncover<3->{\draw[-{Stealth},thick,LSred] (q) -- node[below left,font=\scriptsize] {না} (bi);}
+\end{tikzpicture}
+\end{center}
+\begin{itemize}
+\item<1-> এটাই আমাদের পুরনো proposal \textbf{APK}। প্রথমে দেখে matrix symmetric কিনা।
+\item<2-> আমাদের $A_i$-তে $a_{12} = a_{21} = 1$, $a_{13} = a_{31} = 1$, $a_{23} = a_{32} = 0$ $\Rightarrow$ symmetric \cmark\; তাই যাবে \textbf{PCG}-তে (পরের পাতা)।
+\item<3-> symmetric না হলে (বা PCG ব্যর্থ হলে) ILU-BiCGSTAB — যেটা আগের পাতাগুলোতে দেখেছি।
+\item<4-> \textbf{মাপা ফল:} সবসময় ILU-BiCGSTAB চালানোর চেয়ে মাত্র \rd{+1 matrix (736-এর মধ্যে)}। আর এই নিয়ম Barrett et al. (1994), PETSc, MATLAB-এ আগে থেকেই আছে — তাই novelty না, baseline।
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Preconditioned ১৭খ. PCG (ILU-CG), প্রতিটা ধাপ}
+\vspace{-0.1cm}
+{\small CG-র মতোই, কিন্তু প্রতিবার residual $r$-এর বদলে preconditioned residual $z = M^{-1}r$ দিয়ে নতুন দিক বানায়: $\beta = \frac{r_{new}^Tz_{new}}{r^Tz}$, $p \leftarrow z + \beta p$। শুরু: $r_0 = b$, $z_0 = M^{-1}b$, $p_0 = z_0$।}
+\begin{center}
+\renewcommand{\arraystretch}{1.12}\small
+\begin{tabular}{llll}
+\toprule & ধাপ 1 & ধাপ 2 & ধাপ 3\\\midrule
+$z = M^{-1}r$ & \uncover<2->{$(1.083,\;1.8,\;2.867)$} & \uncover<8->{$(-0.127,\;0.123,\;0.003)$} & \uncover<14->{$(-0.0034,\;-0.0026,\;0.0041)$}\\
+$p$ & \uncover<3->{$(1.083,\;1.8,\;2.867)$} & \uncover<9->{$(-0.126,\;0.125,\;0.007)$} & \uncover<15->{$(-0.0035,\;-0.0024,\;0.0041)$}\\
+$\alpha = \frac{r^Tz}{p^TAp}$ & \uncover<4->{$1.043$} & \uncover<10->{$1.003$} & \uncover<16->{$0.960$}\\
+$x \leftarrow x + \alpha p$ & \uncover<5->{$(1.129,\;1.877,\;2.989)$} & \uncover<11->{$(1.003,\;2.002,\;2.996)$} & \uncover<17->{$\mathbf{(1,\;2,\;3)}$}\\
+ভুল (PCG) & \uncover<6->{$2.94\times10^{-2}$} & \uncover<12->{$1.18\times10^{-3}$} & \uncover<18->{$7\times10^{-19}$}\\
+ভুল (CG, ILU ছাড়া) & \uncover<7->{$1.39\times10^{-1}$} & \uncover<13->{$2.03\times10^{-2}$} & \uncover<19->{$7\times10^{-18}$}\\
+\bottomrule\end{tabular}
+\end{center}
+\only<20>{\centering\small প্রতি ধাপে PCG-র ভুল CG-র চেয়ে 5–17 গুণ কম। \textbf{সৎ কথা:} আসল \texttt{spilu} row/column permute করে, তাই symmetric $A$-তেও $M$ symmetric থাকে না — অথচ PCG-র শর্ত $M$ SPD হওয়া। এটা code-এ ``known defect'' হিসেবে লেখা আছে। (এখানে ILU(0)-র $M$ symmetric, তাই সমস্যা নেই।) benchmark: 617টা solve (83.8\%)।\par}
+\end{frame}
+
+
+\begin{frame}{সব একসাথে: একই সিস্টেমে কে কত ধাপ নিল}
+\begin{columns}[T]
+\column{0.5\textwidth}
+\renewcommand{\arraystretch}{1.2}\small
+\begin{tabular}{lrl}
+\toprule Method ($A_i$, $b = (9,9,13)$) & ধাপ & ফল\\\midrule
+\uncover<2->{Jacobi} & \uncover<2->{18} & \uncover<2->{\cmark}\\
+\uncover<2->{Gauss-Seidel} & \uncover<2->{10} & \uncover<2->{\cmark}\\
+\uncover<2->{SOR ($\omega = 1.25$)} & \uncover<2->{14} & \uncover<2->{\cmark}\\
+\uncover<2->{SOR ($\omega^* = 1.033$)} & \uncover<2->{7} & \uncover<2->{\cmark}\\
+\uncover<3->{CG} & \uncover<3->{3} & \uncover<3->{\cmark}\\
+\uncover<3->{BiCGSTAB} & \uncover<3->{2.5} & \uncover<3->{\cmark}\\
+\uncover<3->{GMRES} & \uncover<3->{3} & \uncover<3->{\cmark}\\
+\uncover<4->{ILU only} & \uncover<4->{0} & \uncover<4->{\xmark\; inaccurate}\\
+\uncover<4->{ILU-BiCGSTAB} & \uncover<4->{2.5} & \uncover<4->{\cmark}\\
+\uncover<4->{ILU-GMRES} & \uncover<4->{3} & \uncover<4->{\cmark}\\
+\uncover<4->{ILU-CG (dispatched)} & \uncover<4->{3} & \uncover<4->{\cmark}\\
+\bottomrule\end{tabular}
+\column{0.48\textwidth}
+\begin{overlayarea}{\linewidth}{5.6cm}
+\only<1>{direct method-গুলো ($A_d$ আর $A_s$-এ) নির্দিষ্ট সংখ্যক ধাপে exact উত্তর দিয়েছে। বাকিরা iterative — এক টেবিলে।}
+\only<2>{\textbf{Stationary:} ধাপ অনেক, প্রতিটা খুব সস্তা। গতি পুরোপুরি $\rho$-এর উপর — $0.354$, $0.125$, $0.25$, $0.033$।}
+\only<3>{\textbf{Krylov:} $n = 3$ তাই সর্বোচ্চ 3 ধাপ। কিন্তু প্রতি ধাপ একটু দামি (BiCGSTAB-এ 2টা matvec)।}
+\only<4>{\textbf{Preconditioned:} ধাপের সংখ্যা এখানে একই (3$\times$3 খুব ছোট), কিন্তু \emph{প্রতি ধাপের} ভুল অনেক কম। বড় matrix-এ এটাই হাজার ধাপ বাঁচায় — benchmark-এ ILU-BiCGSTAB-এর median মাত্র 5 iteration, BiCGSTAB-এর 568।}
+\only<5>{\begin{block}{বড় শিক্ষা}
+ছোট সহজ matrix-এ সবাই জেতে। 927টা বাস্তব matrix-এ পার্থক্য আসে দুই জিনিসে: \textbf{method আদৌ চালানো যায় কিনা} (diagonal-এ শূন্য, SPD শর্ত), আর \textbf{$\rho$ বা eigenvalue কতটা ছড়ানো}। শেষ পর্যন্ত \texttt{spsolve} 874, ILU-Krylov 617, Gauss-Seidel 121।
+\end{block}}
+\end{overlayarea}
+\end{columns}
+\end{frame}
+
+
+\begin{frame}[plain]
+\vspace{2.2cm}
+\begin{center}
+{\Huge\bfseries ধন্যবাদ}\par\vspace{0.4cm}
+{\large প্রশ্ন?}\par\vspace{1cm}
+{\small\color{LSgray} সব সংখ্যা \texttt{src/solvebench} আর scipy দিয়ে যাচাই করা · SolveBench · CSE 402 · Section A2}
+\end{center}
+\end{frame}
+
+\end{document}

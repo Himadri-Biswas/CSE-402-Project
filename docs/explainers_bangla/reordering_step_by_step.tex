@@ -1,0 +1,3611 @@
+%=============================================================================
+%  Reordering, step by step -- animated walkthrough (Bangla narration)
+%  SolveBench, CSE 402, Section A2
+%  Compile with XeLaTeX (Bangla needs it):   xelatex reordering_step_by_step.tex
+%  Every "animation" is a beamer overlay: press next-page and the matrix moves.
+%=============================================================================
+\documentclass[aspectratio=169,10pt]{beamer}
+\usefonttheme{professionalfonts}
+\usepackage[no-math]{fontspec}
+\setmainfont{Nirmala UI}[Script=Bengali]
+\setsansfont{Nirmala UI}[Script=Bengali]
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{pifont}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,fit,backgrounds,shapes.geometric}
+\graphicspath{{../../results/figures/}}
+
+\newcommand{\cmark}{\textcolor{LSgreen}{\ding{51}}}
+\newcommand{\xmark}{\textcolor{LSred}{\ding{55}}}
+
+%------------------------------------------------ palette (same as present.tex)
+\definecolor{LSnavy}{RGB}{15,52,80}
+\definecolor{LSteal}{RGB}{18,110,120}
+\definecolor{LSgold}{RGB}{193,138,52}
+\definecolor{LSgreen}{RGB}{40,120,86}
+\definecolor{LSred}{RGB}{176,58,58}
+\definecolor{LSbg}{RGB}{252,251,248}
+\definecolor{LSgray}{RGB}{92,100,108}
+\definecolor{LSlight}{RGB}{234,240,240}
+\definecolor{LSlightgold}{RGB}{247,241,229}
+\definecolor{LSpurple}{RGB}{110,80,160}
+\definecolor{LSblue}{RGB}{40,100,180}
+
+%------------------------------------------------ beamer look & feel
+\usetheme{default}
+\setbeamertemplate{navigation symbols}{}
+\setbeamercolor{background canvas}{bg=LSbg}
+\setbeamercolor{normal text}{fg=LSnavy}
+\setbeamercolor{structure}{fg=LSteal}
+\setbeamercolor{frametitle}{fg=LSnavy,bg=LSbg}
+\setbeamercolor{title}{fg=LSnavy}
+\setbeamercolor{itemize item}{fg=LSteal}
+\setbeamercolor{block title}{fg=white,bg=LSteal}
+\setbeamercolor{block body}{fg=LSnavy,bg=LSlight}
+\setbeamercolor{block title alerted}{fg=white,bg=LSred}
+\setbeamercolor{block body alerted}{fg=LSnavy,bg=LSred!8}
+\setbeamercolor{block title example}{fg=white,bg=LSgreen}
+\setbeamercolor{block body example}{fg=LSnavy,bg=LSgreen!8}
+\setbeamerfont{frametitle}{series=\bfseries,size=\large}
+\setbeamertemplate{itemize item}{\small\raise0.15ex\hbox{\ding{110}}}
+\setbeamertemplate{frametitle}{%
+  \vspace{0.45em}%
+  \begin{beamercolorbox}[wd=\paperwidth,leftskip=0.8cm,rightskip=0.8cm]{frametitle}%
+    \strut\insertframetitle\strut\par
+    {\color{LSteal}\rule{0.55\linewidth}{1.4pt}}%
+    {\color{LSgold}\rule{0.10\linewidth}{1.4pt}}%
+  \end{beamercolorbox}%
+}
+\setbeamertemplate{footline}{%
+  \hbox{%
+    \begin{beamercolorbox}[wd=.5\paperwidth,ht=2.4ex,dp=1.1ex,leftskip=0.8cm]{}%
+      {\color{LSgray}\scriptsize SolveBench · Reordering, ধাপে ধাপে}%
+    \end{beamercolorbox}%
+    \begin{beamercolorbox}[wd=.5\paperwidth,ht=2.4ex,dp=1.1ex,rightskip=0.8cm]{}%
+      \hfill{\color{LSteal}\scriptsize\bfseries\insertframenumber}%
+    \end{beamercolorbox}}%
+}
+
+%------------------------------------------------ matrix drawing styles
+\tikzset{
+  cell/.style={minimum size=6.6mm, inner sep=0pt, font=\normalsize},
+  diagc/.style={draw=LSteal!60, densely dashed},
+  zero/.style={fill=LSred!22, draw=LSred, very thick},
+  dg/.style={fill=LSgreen!22, draw=LSgreen, very thick},
+  hl/.style={fill=LSgold!40},
+  hlr/.style={fill=LSred!15},
+  dim/.style={text=LSgray!45},
+  pick/.style={draw=LSteal, line width=1.6pt, circle, inner sep=0pt, minimum size=6.2mm},
+  pickm/.style={draw=LSpurple, line width=1.6pt, circle, inner sep=0pt, minimum size=6.2mm},
+  ok/.style={fill=LSteal!18},
+  bad/.style={fill=LSgray!15, text=LSgray!55},
+  tag/.style={font=\scriptsize\bfseries, text=white, rounded corners=2pt, inner sep=2.2pt, minimum width=6mm},
+  tagA/.style={fill=LSteal}, tagB/.style={fill=LSgold}, tagC/.style={fill=LSpurple}, tagD/.style={fill=LSblue},
+  colh/.style={font=\scriptsize, text=LSgray},
+  note/.style={font=\small, text=LSnavy, align=left},
+  box/.style={draw=LSteal, rounded corners=3pt, fill=LSlight, align=center, inner sep=5pt},
+}
+
+\newcommand{\bn}[1]{\textbf{\textcolor{LSteal}{#1}}}
+\newcommand{\rd}[1]{\textbf{\textcolor{LSred}{#1}}}
+\newcommand{\gd}[1]{\textbf{\textcolor{LSgold}{#1}}}
+\newcommand{\gr}[1]{\textbf{\textcolor{LSgreen}{#1}}}
+
+\title{Reordering, একদম শুরু থেকে}
+\subtitle{row swap থেকে MC64, তারপর আমাদের bottleneck — প্রতিটা ধাপ animation-এ}
+\author{SolveBench · CSE 402 · Section A2}
+\date{}
+
+\begin{document}
+
+\begin{frame}[plain]
+\vspace{1.2cm}
+{\color{LSgold}\rule{2cm}{3pt}}\par\vspace{0.4cm}
+{\Large\bfseries\color{LSteal} SOLVEBENCH}\par\vspace{0.2cm}
+{\LARGE\bfseries Reordering, একদম শুরু থেকে}\par\vspace{0.25cm}
+{\large row swap $\rightarrow$ assignment problem $\rightarrow$ MC64 $\rightarrow$ আমাদের bottleneck}\par\vspace{0.6cm}
+{\color{LSgray} প্রতিটা ধাপ আলাদা পাতায়। পাতা বদলালেই matrix নড়বে — animation-এর মতো।}\par
+\vfill
+{\small\color{LSgray} CSE 402 · Section A2 · 2105037 · 2105038 · 2105042 · 2105047 · 2105054}
+\end{frame}
+
+
+\begin{frame}{গল্পটা কোন পথে যাবে}
+\begin{enumerate}
+\item<1-> \bn{সমস্যা:} Jacobi/Gauss-Seidel/SOR diagonal দিয়ে ভাগ করে, আর 927-এর 491টায় diagonal-এ শূন্য।
+\item<2-> \bn{সহজ সমাধান:} row-এর ক্রম বদলাও। উত্তর একই থাকে। (2$\times$2 simulation)
+\item<3-> \bn{কেন শুধু row permutation:} অন্য কিছুতে কাজ হয় না — প্রমাণ।
+\item<4-> \bn{Target:} এটা একটা assignment problem। (4$\times$4 simulation)
+\item<5-> \bn{Existing পদ্ধতি MC64:} কীভাবে কাজ করে, আর কোথায় আটকায়।
+\item<6-> \bn{আমাদের intuition:} diagonal dominance, row ratio, "সবচেয়ে দুর্বল row"।
+\item<7-> \bn{আমাদের bottleneck:} row ratio matrix, binary search, matching — প্রতিটা ধাপ।
+\item<8-> \bn{Selector, engineering, ফলাফল:} 317 $\rightarrow$ 514 $\rightarrow$ 516, আর সৎ সীমাবদ্ধতা।
+\end{enumerate}
+\end{frame}
+
+
+\begin{frame}{১. Jacobi একটা ধাপ কীভাবে নেয়}
+\begin{center}
+\Large\only<1>{$\displaystyle x_i^{(k+1)} \;=\; \frac{1}{a_{ii}}\Big(b_i \;-\; \sum_{j\neq i} a_{ij}\, x_j^{(k)}\Big)$}%
+\only<2->{$\displaystyle x_i^{(k+1)} \;=\; \frac{1}{\colorbox{LSgold!40}{$a_{ii}$}}\Big(b_i \;-\; \sum_{j\neq i} a_{ij}\, x_j^{(k)}\Big)$}
+\end{center}
+\vspace{0.3cm}
+\begin{overlayarea}{\textwidth}{4.6cm}
+\only<1>{
+\begin{itemize}
+\item প্রতিটা row $i$ থেকে তার নিজের unknown $x_i$ নতুন করে হিসাব করা হয়।
+\item বাকি unknown-গুলোর জন্য আগের ধাপের মান বসানো হয়।
+\item Gauss-Seidel আর SOR-ও ঠিক একই কাঠামো মানে — শুধু কোন মান কখন বসবে সেটা আলাদা।
+\end{itemize}}
+\only<2>{
+\begin{itemize}
+\item খেয়াল করো: প্রতিটা ধাপে \gd{diagonal entry $a_{ii}$ দিয়ে ভাগ} করতে হয়।
+\item তিনটা method-ই ($A = D + L + U$) এই $D$ দিয়ে ভাগ করে।
+\end{itemize}}
+\only<3>{
+\begin{alertblock}{যদি কোনো row-এ $a_{ii} = 0$ হয়?}
+তাহলে ভাগটাই অসম্ভব: $\dfrac{1}{0}$। Method "ধীরে চলবে" না — method \rd{শুরুই করা যায় না}।
+একে বলে \textbf{not\_applicable}।
+\end{alertblock}}
+\end{overlayarea}
+\end{frame}
+
+
+\begin{frame}{১. বাস্তবে সমস্যাটা কত বড়?}
+\begin{columns}[T]
+\column{0.62\textwidth}
+\begin{tikzpicture}[scale=0.62]
+\fill[LSgray!30] (0.00,0.00) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.26,0.00) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.52,0.00) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.78,0.00) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.04,0.00) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.30,0.00) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.56,0.00) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.82,0.00) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.08,0.00) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.34,0.00) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.60,0.00) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.86,0.00) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.12,0.00) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.38,0.00) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.64,0.00) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.90,0.00) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.16,0.00) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.42,0.00) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.68,0.00) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.94,0.00) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.20,0.00) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.46,0.00) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.72,0.00) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.98,0.00) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.24,0.00) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.50,0.00) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.76,0.00) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.02,0.00) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.28,0.00) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.54,0.00) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.80,0.00) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.06,0.00) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.32,0.00) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.58,0.00) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.84,0.00) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.10,0.00) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.36,0.00) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.62,0.00) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.88,0.00) rectangle +(0.2,0.2);
+\fill[LSgray!30] (10.14,0.00) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.00,-0.26) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.26,-0.26) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.52,-0.26) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.78,-0.26) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.04,-0.26) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.30,-0.26) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.56,-0.26) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.82,-0.26) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.08,-0.26) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.34,-0.26) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.60,-0.26) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.86,-0.26) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.12,-0.26) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.38,-0.26) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.64,-0.26) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.90,-0.26) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.16,-0.26) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.42,-0.26) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.68,-0.26) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.94,-0.26) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.20,-0.26) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.46,-0.26) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.72,-0.26) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.98,-0.26) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.24,-0.26) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.50,-0.26) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.76,-0.26) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.02,-0.26) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.28,-0.26) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.54,-0.26) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.80,-0.26) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.06,-0.26) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.32,-0.26) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.58,-0.26) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.84,-0.26) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.10,-0.26) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.36,-0.26) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.62,-0.26) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.88,-0.26) rectangle +(0.2,0.2);
+\fill[LSgray!30] (10.14,-0.26) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.00,-0.52) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.26,-0.52) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.52,-0.52) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.78,-0.52) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.04,-0.52) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.30,-0.52) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.56,-0.52) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.82,-0.52) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.08,-0.52) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.34,-0.52) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.60,-0.52) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.86,-0.52) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.12,-0.52) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.38,-0.52) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.64,-0.52) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.90,-0.52) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.16,-0.52) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.42,-0.52) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.68,-0.52) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.94,-0.52) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.20,-0.52) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.46,-0.52) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.72,-0.52) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.98,-0.52) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.24,-0.52) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.50,-0.52) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.76,-0.52) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.02,-0.52) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.28,-0.52) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.54,-0.52) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.80,-0.52) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.06,-0.52) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.32,-0.52) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.58,-0.52) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.84,-0.52) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.10,-0.52) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.36,-0.52) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.62,-0.52) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.88,-0.52) rectangle +(0.2,0.2);
+\fill[LSgray!30] (10.14,-0.52) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.00,-0.78) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.26,-0.78) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.52,-0.78) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.78,-0.78) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.04,-0.78) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.30,-0.78) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.56,-0.78) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.82,-0.78) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.08,-0.78) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.34,-0.78) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.60,-0.78) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.86,-0.78) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.12,-0.78) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.38,-0.78) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.64,-0.78) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.90,-0.78) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.16,-0.78) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.42,-0.78) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.68,-0.78) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.94,-0.78) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.20,-0.78) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.46,-0.78) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.72,-0.78) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.98,-0.78) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.24,-0.78) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.50,-0.78) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.76,-0.78) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.02,-0.78) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.28,-0.78) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.54,-0.78) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.80,-0.78) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.06,-0.78) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.32,-0.78) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.58,-0.78) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.84,-0.78) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.10,-0.78) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.36,-0.78) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.62,-0.78) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.88,-0.78) rectangle +(0.2,0.2);
+\fill[LSgray!30] (10.14,-0.78) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.00,-1.04) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.26,-1.04) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.52,-1.04) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.78,-1.04) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.04,-1.04) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.30,-1.04) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.56,-1.04) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.82,-1.04) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.08,-1.04) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.34,-1.04) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.60,-1.04) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.86,-1.04) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.12,-1.04) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.38,-1.04) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.64,-1.04) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.90,-1.04) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.16,-1.04) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.42,-1.04) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.68,-1.04) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.94,-1.04) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.20,-1.04) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.46,-1.04) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.72,-1.04) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.98,-1.04) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.24,-1.04) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.50,-1.04) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.76,-1.04) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.02,-1.04) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.28,-1.04) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.54,-1.04) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.80,-1.04) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.06,-1.04) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.32,-1.04) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.58,-1.04) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.84,-1.04) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.10,-1.04) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.36,-1.04) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.62,-1.04) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.88,-1.04) rectangle +(0.2,0.2);
+\fill[LSgray!30] (10.14,-1.04) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.00,-1.30) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.26,-1.30) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.52,-1.30) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.78,-1.30) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.04,-1.30) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.30,-1.30) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.56,-1.30) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.82,-1.30) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.08,-1.30) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.34,-1.30) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.60,-1.30) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.86,-1.30) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.12,-1.30) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.38,-1.30) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.64,-1.30) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.90,-1.30) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.16,-1.30) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.42,-1.30) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.68,-1.30) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.94,-1.30) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.20,-1.30) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.46,-1.30) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.72,-1.30) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.98,-1.30) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.24,-1.30) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.50,-1.30) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.76,-1.30) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.02,-1.30) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.28,-1.30) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.54,-1.30) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.80,-1.30) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.06,-1.30) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.32,-1.30) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.58,-1.30) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.84,-1.30) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.10,-1.30) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.36,-1.30) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.62,-1.30) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.88,-1.30) rectangle +(0.2,0.2);
+\fill[LSgray!30] (10.14,-1.30) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.00,-1.56) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.26,-1.56) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.52,-1.56) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.78,-1.56) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.04,-1.56) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.30,-1.56) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.56,-1.56) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.82,-1.56) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.08,-1.56) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.34,-1.56) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.60,-1.56) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.86,-1.56) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.12,-1.56) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.38,-1.56) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.64,-1.56) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.90,-1.56) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.16,-1.56) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.42,-1.56) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.68,-1.56) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.94,-1.56) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.20,-1.56) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.46,-1.56) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.72,-1.56) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.98,-1.56) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.24,-1.56) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.50,-1.56) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.76,-1.56) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.02,-1.56) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.28,-1.56) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.54,-1.56) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.80,-1.56) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.06,-1.56) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.32,-1.56) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.58,-1.56) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.84,-1.56) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.10,-1.56) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.36,-1.56) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.62,-1.56) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.88,-1.56) rectangle +(0.2,0.2);
+\fill[LSgray!30] (10.14,-1.56) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.00,-1.82) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.26,-1.82) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.52,-1.82) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.78,-1.82) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.04,-1.82) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.30,-1.82) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.56,-1.82) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.82,-1.82) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.08,-1.82) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.34,-1.82) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.60,-1.82) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.86,-1.82) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.12,-1.82) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.38,-1.82) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.64,-1.82) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.90,-1.82) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.16,-1.82) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.42,-1.82) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.68,-1.82) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.94,-1.82) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.20,-1.82) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.46,-1.82) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.72,-1.82) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.98,-1.82) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.24,-1.82) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.50,-1.82) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.76,-1.82) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.02,-1.82) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.28,-1.82) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.54,-1.82) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.80,-1.82) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.06,-1.82) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.32,-1.82) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.58,-1.82) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.84,-1.82) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.10,-1.82) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.36,-1.82) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.62,-1.82) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.88,-1.82) rectangle +(0.2,0.2);
+\fill[LSgray!30] (10.14,-1.82) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.00,-2.08) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.26,-2.08) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.52,-2.08) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.78,-2.08) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.04,-2.08) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.30,-2.08) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.56,-2.08) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.82,-2.08) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.08,-2.08) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.34,-2.08) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.60,-2.08) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.86,-2.08) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.12,-2.08) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.38,-2.08) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.64,-2.08) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.90,-2.08) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.16,-2.08) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.42,-2.08) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.68,-2.08) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.94,-2.08) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.20,-2.08) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.46,-2.08) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.72,-2.08) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.98,-2.08) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.24,-2.08) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.50,-2.08) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.76,-2.08) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.02,-2.08) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.28,-2.08) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.54,-2.08) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.80,-2.08) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.06,-2.08) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.32,-2.08) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.58,-2.08) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.84,-2.08) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.10,-2.08) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.36,-2.08) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.62,-2.08) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.88,-2.08) rectangle +(0.2,0.2);
+\fill[LSgray!30] (10.14,-2.08) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.00,-2.34) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.26,-2.34) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.52,-2.34) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.78,-2.34) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.04,-2.34) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.30,-2.34) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.56,-2.34) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.82,-2.34) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.08,-2.34) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.34,-2.34) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.60,-2.34) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.86,-2.34) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.12,-2.34) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.38,-2.34) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.64,-2.34) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.90,-2.34) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.16,-2.34) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.42,-2.34) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.68,-2.34) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.94,-2.34) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.20,-2.34) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.46,-2.34) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.72,-2.34) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.98,-2.34) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.24,-2.34) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.50,-2.34) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.76,-2.34) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.02,-2.34) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.28,-2.34) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.54,-2.34) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.80,-2.34) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.06,-2.34) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.32,-2.34) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.58,-2.34) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.84,-2.34) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.10,-2.34) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.36,-2.34) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.62,-2.34) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.88,-2.34) rectangle +(0.2,0.2);
+\fill[LSgray!30] (10.14,-2.34) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.00,-2.60) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.26,-2.60) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.52,-2.60) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.78,-2.60) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.04,-2.60) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.30,-2.60) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.56,-2.60) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.82,-2.60) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.08,-2.60) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.34,-2.60) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.60,-2.60) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.86,-2.60) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.12,-2.60) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.38,-2.60) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.64,-2.60) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.90,-2.60) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.16,-2.60) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.42,-2.60) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.68,-2.60) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.94,-2.60) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.20,-2.60) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.46,-2.60) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.72,-2.60) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.98,-2.60) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.24,-2.60) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.50,-2.60) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.76,-2.60) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.02,-2.60) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.28,-2.60) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.54,-2.60) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.80,-2.60) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.06,-2.60) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.32,-2.60) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.58,-2.60) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.84,-2.60) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.10,-2.60) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.36,-2.60) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.62,-2.60) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.88,-2.60) rectangle +(0.2,0.2);
+\fill[LSgray!30] (10.14,-2.60) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.00,-2.86) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.26,-2.86) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.52,-2.86) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.78,-2.86) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.04,-2.86) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.30,-2.86) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.56,-2.86) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.82,-2.86) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.08,-2.86) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.34,-2.86) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.60,-2.86) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.86,-2.86) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.12,-2.86) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.38,-2.86) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.64,-2.86) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.90,-2.86) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.16,-2.86) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.42,-2.86) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.68,-2.86) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.94,-2.86) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.20,-2.86) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.46,-2.86) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.72,-2.86) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.98,-2.86) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.24,-2.86) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.50,-2.86) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.76,-2.86) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.02,-2.86) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.28,-2.86) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.54,-2.86) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.80,-2.86) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.06,-2.86) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.32,-2.86) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.58,-2.86) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.84,-2.86) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.10,-2.86) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.36,-2.86) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.62,-2.86) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.88,-2.86) rectangle +(0.2,0.2);
+\fill[LSgray!30] (10.14,-2.86) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.00,-3.12) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.26,-3.12) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.52,-3.12) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.78,-3.12) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.04,-3.12) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.30,-3.12) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.56,-3.12) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.82,-3.12) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.08,-3.12) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.34,-3.12) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.60,-3.12) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.86,-3.12) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.12,-3.12) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.38,-3.12) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.64,-3.12) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.90,-3.12) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.16,-3.12) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.42,-3.12) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.68,-3.12) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.94,-3.12) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.20,-3.12) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.46,-3.12) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.72,-3.12) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.98,-3.12) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.24,-3.12) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.50,-3.12) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.76,-3.12) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.02,-3.12) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.28,-3.12) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.54,-3.12) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.80,-3.12) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.06,-3.12) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.32,-3.12) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.58,-3.12) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.84,-3.12) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.10,-3.12) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.36,-3.12) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.62,-3.12) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.88,-3.12) rectangle +(0.2,0.2);
+\fill[LSgray!30] (10.14,-3.12) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.00,-3.38) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.26,-3.38) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.52,-3.38) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.78,-3.38) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.04,-3.38) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.30,-3.38) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.56,-3.38) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.82,-3.38) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.08,-3.38) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.34,-3.38) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.60,-3.38) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.86,-3.38) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.12,-3.38) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.38,-3.38) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.64,-3.38) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.90,-3.38) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.16,-3.38) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.42,-3.38) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.68,-3.38) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.94,-3.38) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.20,-3.38) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.46,-3.38) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.72,-3.38) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.98,-3.38) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.24,-3.38) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.50,-3.38) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.76,-3.38) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.02,-3.38) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.28,-3.38) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.54,-3.38) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.80,-3.38) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.06,-3.38) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.32,-3.38) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.58,-3.38) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.84,-3.38) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.10,-3.38) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.36,-3.38) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.62,-3.38) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.88,-3.38) rectangle +(0.2,0.2);
+\fill[LSgray!30] (10.14,-3.38) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.00,-3.64) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.26,-3.64) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.52,-3.64) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.78,-3.64) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.04,-3.64) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.30,-3.64) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.56,-3.64) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.82,-3.64) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.08,-3.64) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.34,-3.64) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.60,-3.64) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.86,-3.64) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.12,-3.64) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.38,-3.64) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.64,-3.64) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.90,-3.64) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.16,-3.64) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.42,-3.64) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.68,-3.64) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.94,-3.64) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.20,-3.64) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.46,-3.64) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.72,-3.64) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.98,-3.64) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.24,-3.64) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.50,-3.64) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.76,-3.64) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.02,-3.64) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.28,-3.64) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.54,-3.64) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.80,-3.64) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.06,-3.64) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.32,-3.64) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.58,-3.64) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.84,-3.64) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.10,-3.64) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.36,-3.64) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.62,-3.64) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.88,-3.64) rectangle +(0.2,0.2);
+\fill[LSgray!30] (10.14,-3.64) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.00,-3.90) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.26,-3.90) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.52,-3.90) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.78,-3.90) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.04,-3.90) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.30,-3.90) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.56,-3.90) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.82,-3.90) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.08,-3.90) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.34,-3.90) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.60,-3.90) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.86,-3.90) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.12,-3.90) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.38,-3.90) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.64,-3.90) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.90,-3.90) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.16,-3.90) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.42,-3.90) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.68,-3.90) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.94,-3.90) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.20,-3.90) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.46,-3.90) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.72,-3.90) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.98,-3.90) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.24,-3.90) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.50,-3.90) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.76,-3.90) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.02,-3.90) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.28,-3.90) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.54,-3.90) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.80,-3.90) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.06,-3.90) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.32,-3.90) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.58,-3.90) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.84,-3.90) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.10,-3.90) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.36,-3.90) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.62,-3.90) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.88,-3.90) rectangle +(0.2,0.2);
+\fill[LSgray!30] (10.14,-3.90) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.00,-4.16) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.26,-4.16) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.52,-4.16) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.78,-4.16) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.04,-4.16) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.30,-4.16) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.56,-4.16) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.82,-4.16) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.08,-4.16) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.34,-4.16) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.60,-4.16) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.86,-4.16) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.12,-4.16) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.38,-4.16) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.64,-4.16) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.90,-4.16) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.16,-4.16) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.42,-4.16) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.68,-4.16) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.94,-4.16) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.20,-4.16) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.46,-4.16) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.72,-4.16) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.98,-4.16) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.24,-4.16) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.50,-4.16) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.76,-4.16) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.02,-4.16) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.28,-4.16) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.54,-4.16) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.80,-4.16) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.06,-4.16) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.32,-4.16) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.58,-4.16) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.84,-4.16) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.10,-4.16) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.36,-4.16) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.62,-4.16) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.88,-4.16) rectangle +(0.2,0.2);
+\fill[LSgray!30] (10.14,-4.16) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.00,-4.42) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.26,-4.42) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.52,-4.42) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.78,-4.42) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.04,-4.42) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.30,-4.42) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.56,-4.42) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.82,-4.42) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.08,-4.42) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.34,-4.42) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.60,-4.42) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.86,-4.42) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.12,-4.42) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.38,-4.42) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.64,-4.42) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.90,-4.42) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.16,-4.42) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.42,-4.42) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.68,-4.42) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.94,-4.42) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.20,-4.42) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.46,-4.42) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.72,-4.42) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.98,-4.42) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.24,-4.42) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.50,-4.42) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.76,-4.42) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.02,-4.42) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.28,-4.42) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.54,-4.42) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.80,-4.42) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.06,-4.42) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.32,-4.42) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.58,-4.42) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.84,-4.42) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.10,-4.42) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.36,-4.42) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.62,-4.42) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.88,-4.42) rectangle +(0.2,0.2);
+\fill[LSgray!30] (10.14,-4.42) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.00,-4.68) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.26,-4.68) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.52,-4.68) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.78,-4.68) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.04,-4.68) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.30,-4.68) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.56,-4.68) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.82,-4.68) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.08,-4.68) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.34,-4.68) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.60,-4.68) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.86,-4.68) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.12,-4.68) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.38,-4.68) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.64,-4.68) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.90,-4.68) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.16,-4.68) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.42,-4.68) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.68,-4.68) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.94,-4.68) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.20,-4.68) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.46,-4.68) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.72,-4.68) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.98,-4.68) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.24,-4.68) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.50,-4.68) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.76,-4.68) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.02,-4.68) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.28,-4.68) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.54,-4.68) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.80,-4.68) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.06,-4.68) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.32,-4.68) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.58,-4.68) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.84,-4.68) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.10,-4.68) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.36,-4.68) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.62,-4.68) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.88,-4.68) rectangle +(0.2,0.2);
+\fill[LSgray!30] (10.14,-4.68) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.00,-4.94) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.26,-4.94) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.52,-4.94) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.78,-4.94) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.04,-4.94) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.30,-4.94) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.56,-4.94) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.82,-4.94) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.08,-4.94) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.34,-4.94) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.60,-4.94) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.86,-4.94) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.12,-4.94) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.38,-4.94) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.64,-4.94) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.90,-4.94) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.16,-4.94) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.42,-4.94) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.68,-4.94) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.94,-4.94) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.20,-4.94) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.46,-4.94) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.72,-4.94) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.98,-4.94) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.24,-4.94) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.50,-4.94) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.76,-4.94) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.02,-4.94) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.28,-4.94) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.54,-4.94) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.80,-4.94) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.06,-4.94) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.32,-4.94) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.58,-4.94) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.84,-4.94) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.10,-4.94) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.36,-4.94) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.62,-4.94) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.88,-4.94) rectangle +(0.2,0.2);
+\fill[LSgray!30] (10.14,-4.94) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.00,-5.20) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.26,-5.20) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.52,-5.20) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.78,-5.20) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.04,-5.20) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.30,-5.20) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.56,-5.20) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.82,-5.20) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.08,-5.20) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.34,-5.20) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.60,-5.20) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.86,-5.20) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.12,-5.20) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.38,-5.20) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.64,-5.20) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.90,-5.20) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.16,-5.20) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.42,-5.20) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.68,-5.20) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.94,-5.20) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.20,-5.20) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.46,-5.20) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.72,-5.20) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.98,-5.20) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.24,-5.20) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.50,-5.20) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.76,-5.20) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.02,-5.20) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.28,-5.20) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.54,-5.20) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.80,-5.20) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.06,-5.20) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.32,-5.20) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.58,-5.20) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.84,-5.20) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.10,-5.20) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.36,-5.20) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.62,-5.20) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.88,-5.20) rectangle +(0.2,0.2);
+\fill[LSgray!30] (10.14,-5.20) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.00,-5.46) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.26,-5.46) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.52,-5.46) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.78,-5.46) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.04,-5.46) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.30,-5.46) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.56,-5.46) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.82,-5.46) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.08,-5.46) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.34,-5.46) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.60,-5.46) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.86,-5.46) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.12,-5.46) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.38,-5.46) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.64,-5.46) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.90,-5.46) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.16,-5.46) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.42,-5.46) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.68,-5.46) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.94,-5.46) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.20,-5.46) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.46,-5.46) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.72,-5.46) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.98,-5.46) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.24,-5.46) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.50,-5.46) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.76,-5.46) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.02,-5.46) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.28,-5.46) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.54,-5.46) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.80,-5.46) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.06,-5.46) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.32,-5.46) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.58,-5.46) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.84,-5.46) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.10,-5.46) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.36,-5.46) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.62,-5.46) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.88,-5.46) rectangle +(0.2,0.2);
+\fill[LSgray!30] (10.14,-5.46) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.00,-5.72) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.26,-5.72) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.52,-5.72) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.78,-5.72) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.04,-5.72) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.30,-5.72) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.56,-5.72) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.82,-5.72) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.08,-5.72) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.34,-5.72) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.60,-5.72) rectangle +(0.2,0.2);
+\fill[LSgray!30] (2.86,-5.72) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.12,-5.72) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.38,-5.72) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.64,-5.72) rectangle +(0.2,0.2);
+\fill[LSgray!30] (3.90,-5.72) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.16,-5.72) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.42,-5.72) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.68,-5.72) rectangle +(0.2,0.2);
+\fill[LSgray!30] (4.94,-5.72) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.20,-5.72) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.46,-5.72) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.72,-5.72) rectangle +(0.2,0.2);
+\fill[LSgray!30] (5.98,-5.72) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.24,-5.72) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.50,-5.72) rectangle +(0.2,0.2);
+\fill[LSgray!30] (6.76,-5.72) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.02,-5.72) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.28,-5.72) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.54,-5.72) rectangle +(0.2,0.2);
+\fill[LSgray!30] (7.80,-5.72) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.06,-5.72) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.32,-5.72) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.58,-5.72) rectangle +(0.2,0.2);
+\fill[LSgray!30] (8.84,-5.72) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.10,-5.72) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.36,-5.72) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.62,-5.72) rectangle +(0.2,0.2);
+\fill[LSgray!30] (9.88,-5.72) rectangle +(0.2,0.2);
+\fill[LSgray!30] (10.14,-5.72) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.00,-5.98) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.26,-5.98) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.52,-5.98) rectangle +(0.2,0.2);
+\fill[LSgray!30] (0.78,-5.98) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.04,-5.98) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.30,-5.98) rectangle +(0.2,0.2);
+\fill[LSgray!30] (1.56,-5.98) rectangle +(0.2,0.2);
+\only<2->{\fill[LSred!80] (0.00,0.00) rectangle +(0.2,0.2);
+\fill[LSred!80] (0.26,0.00) rectangle +(0.2,0.2);
+\fill[LSred!80] (0.52,0.00) rectangle +(0.2,0.2);
+\fill[LSred!80] (0.78,0.00) rectangle +(0.2,0.2);
+\fill[LSred!80] (1.04,0.00) rectangle +(0.2,0.2);
+\fill[LSred!80] (1.30,0.00) rectangle +(0.2,0.2);
+\fill[LSred!80] (1.56,0.00) rectangle +(0.2,0.2);
+\fill[LSred!80] (1.82,0.00) rectangle +(0.2,0.2);
+\fill[LSred!80] (2.08,0.00) rectangle +(0.2,0.2);
+\fill[LSred!80] (2.34,0.00) rectangle +(0.2,0.2);
+\fill[LSred!80] (2.60,0.00) rectangle +(0.2,0.2);
+\fill[LSred!80] (2.86,0.00) rectangle +(0.2,0.2);
+\fill[LSred!80] (3.12,0.00) rectangle +(0.2,0.2);
+\fill[LSred!80] (3.38,0.00) rectangle +(0.2,0.2);
+\fill[LSred!80] (3.64,0.00) rectangle +(0.2,0.2);
+\fill[LSred!80] (3.90,0.00) rectangle +(0.2,0.2);
+\fill[LSred!80] (4.16,0.00) rectangle +(0.2,0.2);
+\fill[LSred!80] (4.42,0.00) rectangle +(0.2,0.2);
+\fill[LSred!80] (4.68,0.00) rectangle +(0.2,0.2);
+\fill[LSred!80] (4.94,0.00) rectangle +(0.2,0.2);
+\fill[LSred!80] (5.20,0.00) rectangle +(0.2,0.2);
+\fill[LSred!80] (5.46,0.00) rectangle +(0.2,0.2);
+\fill[LSred!80] (5.72,0.00) rectangle +(0.2,0.2);
+\fill[LSred!80] (5.98,0.00) rectangle +(0.2,0.2);
+\fill[LSred!80] (6.24,0.00) rectangle +(0.2,0.2);
+\fill[LSred!80] (6.50,0.00) rectangle +(0.2,0.2);
+\fill[LSred!80] (6.76,0.00) rectangle +(0.2,0.2);
+\fill[LSred!80] (7.02,0.00) rectangle +(0.2,0.2);
+\fill[LSred!80] (7.28,0.00) rectangle +(0.2,0.2);
+\fill[LSred!80] (7.54,0.00) rectangle +(0.2,0.2);
+\fill[LSred!80] (7.80,0.00) rectangle +(0.2,0.2);
+\fill[LSred!80] (8.06,0.00) rectangle +(0.2,0.2);
+\fill[LSred!80] (8.32,0.00) rectangle +(0.2,0.2);
+\fill[LSred!80] (8.58,0.00) rectangle +(0.2,0.2);
+\fill[LSred!80] (8.84,0.00) rectangle +(0.2,0.2);
+\fill[LSred!80] (9.10,0.00) rectangle +(0.2,0.2);
+\fill[LSred!80] (9.36,0.00) rectangle +(0.2,0.2);
+\fill[LSred!80] (9.62,0.00) rectangle +(0.2,0.2);
+\fill[LSred!80] (9.88,0.00) rectangle +(0.2,0.2);
+\fill[LSred!80] (10.14,0.00) rectangle +(0.2,0.2);
+\fill[LSred!80] (0.00,-0.26) rectangle +(0.2,0.2);
+\fill[LSred!80] (0.26,-0.26) rectangle +(0.2,0.2);
+\fill[LSred!80] (0.52,-0.26) rectangle +(0.2,0.2);
+\fill[LSred!80] (0.78,-0.26) rectangle +(0.2,0.2);
+\fill[LSred!80] (1.04,-0.26) rectangle +(0.2,0.2);
+\fill[LSred!80] (1.30,-0.26) rectangle +(0.2,0.2);
+\fill[LSred!80] (1.56,-0.26) rectangle +(0.2,0.2);
+\fill[LSred!80] (1.82,-0.26) rectangle +(0.2,0.2);
+\fill[LSred!80] (2.08,-0.26) rectangle +(0.2,0.2);
+\fill[LSred!80] (2.34,-0.26) rectangle +(0.2,0.2);
+\fill[LSred!80] (2.60,-0.26) rectangle +(0.2,0.2);
+\fill[LSred!80] (2.86,-0.26) rectangle +(0.2,0.2);
+\fill[LSred!80] (3.12,-0.26) rectangle +(0.2,0.2);
+\fill[LSred!80] (3.38,-0.26) rectangle +(0.2,0.2);
+\fill[LSred!80] (3.64,-0.26) rectangle +(0.2,0.2);
+\fill[LSred!80] (3.90,-0.26) rectangle +(0.2,0.2);
+\fill[LSred!80] (4.16,-0.26) rectangle +(0.2,0.2);
+\fill[LSred!80] (4.42,-0.26) rectangle +(0.2,0.2);
+\fill[LSred!80] (4.68,-0.26) rectangle +(0.2,0.2);
+\fill[LSred!80] (4.94,-0.26) rectangle +(0.2,0.2);
+\fill[LSred!80] (5.20,-0.26) rectangle +(0.2,0.2);
+\fill[LSred!80] (5.46,-0.26) rectangle +(0.2,0.2);
+\fill[LSred!80] (5.72,-0.26) rectangle +(0.2,0.2);
+\fill[LSred!80] (5.98,-0.26) rectangle +(0.2,0.2);
+\fill[LSred!80] (6.24,-0.26) rectangle +(0.2,0.2);
+\fill[LSred!80] (6.50,-0.26) rectangle +(0.2,0.2);
+\fill[LSred!80] (6.76,-0.26) rectangle +(0.2,0.2);
+\fill[LSred!80] (7.02,-0.26) rectangle +(0.2,0.2);
+\fill[LSred!80] (7.28,-0.26) rectangle +(0.2,0.2);
+\fill[LSred!80] (7.54,-0.26) rectangle +(0.2,0.2);
+\fill[LSred!80] (7.80,-0.26) rectangle +(0.2,0.2);
+\fill[LSred!80] (8.06,-0.26) rectangle +(0.2,0.2);
+\fill[LSred!80] (8.32,-0.26) rectangle +(0.2,0.2);
+\fill[LSred!80] (8.58,-0.26) rectangle +(0.2,0.2);
+\fill[LSred!80] (8.84,-0.26) rectangle +(0.2,0.2);
+\fill[LSred!80] (9.10,-0.26) rectangle +(0.2,0.2);
+\fill[LSred!80] (9.36,-0.26) rectangle +(0.2,0.2);
+\fill[LSred!80] (9.62,-0.26) rectangle +(0.2,0.2);
+\fill[LSred!80] (9.88,-0.26) rectangle +(0.2,0.2);
+\fill[LSred!80] (10.14,-0.26) rectangle +(0.2,0.2);
+\fill[LSred!80] (0.00,-0.52) rectangle +(0.2,0.2);
+\fill[LSred!80] (0.26,-0.52) rectangle +(0.2,0.2);
+\fill[LSred!80] (0.52,-0.52) rectangle +(0.2,0.2);
+\fill[LSred!80] (0.78,-0.52) rectangle +(0.2,0.2);
+\fill[LSred!80] (1.04,-0.52) rectangle +(0.2,0.2);
+\fill[LSred!80] (1.30,-0.52) rectangle +(0.2,0.2);
+\fill[LSred!80] (1.56,-0.52) rectangle +(0.2,0.2);
+\fill[LSred!80] (1.82,-0.52) rectangle +(0.2,0.2);
+\fill[LSred!80] (2.08,-0.52) rectangle +(0.2,0.2);
+\fill[LSred!80] (2.34,-0.52) rectangle +(0.2,0.2);
+\fill[LSred!80] (2.60,-0.52) rectangle +(0.2,0.2);
+\fill[LSred!80] (2.86,-0.52) rectangle +(0.2,0.2);
+\fill[LSred!80] (3.12,-0.52) rectangle +(0.2,0.2);
+\fill[LSred!80] (3.38,-0.52) rectangle +(0.2,0.2);
+\fill[LSred!80] (3.64,-0.52) rectangle +(0.2,0.2);
+\fill[LSred!80] (3.90,-0.52) rectangle +(0.2,0.2);
+\fill[LSred!80] (4.16,-0.52) rectangle +(0.2,0.2);
+\fill[LSred!80] (4.42,-0.52) rectangle +(0.2,0.2);
+\fill[LSred!80] (4.68,-0.52) rectangle +(0.2,0.2);
+\fill[LSred!80] (4.94,-0.52) rectangle +(0.2,0.2);
+\fill[LSred!80] (5.20,-0.52) rectangle +(0.2,0.2);
+\fill[LSred!80] (5.46,-0.52) rectangle +(0.2,0.2);
+\fill[LSred!80] (5.72,-0.52) rectangle +(0.2,0.2);
+\fill[LSred!80] (5.98,-0.52) rectangle +(0.2,0.2);
+\fill[LSred!80] (6.24,-0.52) rectangle +(0.2,0.2);
+\fill[LSred!80] (6.50,-0.52) rectangle +(0.2,0.2);
+\fill[LSred!80] (6.76,-0.52) rectangle +(0.2,0.2);
+\fill[LSred!80] (7.02,-0.52) rectangle +(0.2,0.2);
+\fill[LSred!80] (7.28,-0.52) rectangle +(0.2,0.2);
+\fill[LSred!80] (7.54,-0.52) rectangle +(0.2,0.2);
+\fill[LSred!80] (7.80,-0.52) rectangle +(0.2,0.2);
+\fill[LSred!80] (8.06,-0.52) rectangle +(0.2,0.2);
+\fill[LSred!80] (8.32,-0.52) rectangle +(0.2,0.2);
+\fill[LSred!80] (8.58,-0.52) rectangle +(0.2,0.2);
+\fill[LSred!80] (8.84,-0.52) rectangle +(0.2,0.2);
+\fill[LSred!80] (9.10,-0.52) rectangle +(0.2,0.2);
+\fill[LSred!80] (9.36,-0.52) rectangle +(0.2,0.2);
+\fill[LSred!80] (9.62,-0.52) rectangle +(0.2,0.2);
+\fill[LSred!80] (9.88,-0.52) rectangle +(0.2,0.2);
+\fill[LSred!80] (10.14,-0.52) rectangle +(0.2,0.2);
+\fill[LSred!80] (0.00,-0.78) rectangle +(0.2,0.2);
+\fill[LSred!80] (0.26,-0.78) rectangle +(0.2,0.2);
+\fill[LSred!80] (0.52,-0.78) rectangle +(0.2,0.2);
+\fill[LSred!80] (0.78,-0.78) rectangle +(0.2,0.2);
+\fill[LSred!80] (1.04,-0.78) rectangle +(0.2,0.2);
+\fill[LSred!80] (1.30,-0.78) rectangle +(0.2,0.2);
+\fill[LSred!80] (1.56,-0.78) rectangle +(0.2,0.2);
+\fill[LSred!80] (1.82,-0.78) rectangle +(0.2,0.2);
+\fill[LSred!80] (2.08,-0.78) rectangle +(0.2,0.2);
+\fill[LSred!80] (2.34,-0.78) rectangle +(0.2,0.2);
+\fill[LSred!80] (2.60,-0.78) rectangle +(0.2,0.2);
+\fill[LSred!80] (2.86,-0.78) rectangle +(0.2,0.2);
+\fill[LSred!80] (3.12,-0.78) rectangle +(0.2,0.2);
+\fill[LSred!80] (3.38,-0.78) rectangle +(0.2,0.2);
+\fill[LSred!80] (3.64,-0.78) rectangle +(0.2,0.2);
+\fill[LSred!80] (3.90,-0.78) rectangle +(0.2,0.2);
+\fill[LSred!80] (4.16,-0.78) rectangle +(0.2,0.2);
+\fill[LSred!80] (4.42,-0.78) rectangle +(0.2,0.2);
+\fill[LSred!80] (4.68,-0.78) rectangle +(0.2,0.2);
+\fill[LSred!80] (4.94,-0.78) rectangle +(0.2,0.2);
+\fill[LSred!80] (5.20,-0.78) rectangle +(0.2,0.2);
+\fill[LSred!80] (5.46,-0.78) rectangle +(0.2,0.2);
+\fill[LSred!80] (5.72,-0.78) rectangle +(0.2,0.2);
+\fill[LSred!80] (5.98,-0.78) rectangle +(0.2,0.2);
+\fill[LSred!80] (6.24,-0.78) rectangle +(0.2,0.2);
+\fill[LSred!80] (6.50,-0.78) rectangle +(0.2,0.2);
+\fill[LSred!80] (6.76,-0.78) rectangle +(0.2,0.2);
+\fill[LSred!80] (7.02,-0.78) rectangle +(0.2,0.2);
+\fill[LSred!80] (7.28,-0.78) rectangle +(0.2,0.2);
+\fill[LSred!80] (7.54,-0.78) rectangle +(0.2,0.2);
+\fill[LSred!80] (7.80,-0.78) rectangle +(0.2,0.2);
+\fill[LSred!80] (8.06,-0.78) rectangle +(0.2,0.2);
+\fill[LSred!80] (8.32,-0.78) rectangle +(0.2,0.2);
+\fill[LSred!80] (8.58,-0.78) rectangle +(0.2,0.2);
+\fill[LSred!80] (8.84,-0.78) rectangle +(0.2,0.2);
+\fill[LSred!80] (9.10,-0.78) rectangle +(0.2,0.2);
+\fill[LSred!80] (9.36,-0.78) rectangle +(0.2,0.2);
+\fill[LSred!80] (9.62,-0.78) rectangle +(0.2,0.2);
+\fill[LSred!80] (9.88,-0.78) rectangle +(0.2,0.2);
+\fill[LSred!80] (10.14,-0.78) rectangle +(0.2,0.2);
+\fill[LSred!80] (0.00,-1.04) rectangle +(0.2,0.2);
+\fill[LSred!80] (0.26,-1.04) rectangle +(0.2,0.2);
+\fill[LSred!80] (0.52,-1.04) rectangle +(0.2,0.2);
+\fill[LSred!80] (0.78,-1.04) rectangle +(0.2,0.2);
+\fill[LSred!80] (1.04,-1.04) rectangle +(0.2,0.2);
+\fill[LSred!80] (1.30,-1.04) rectangle +(0.2,0.2);
+\fill[LSred!80] (1.56,-1.04) rectangle +(0.2,0.2);
+\fill[LSred!80] (1.82,-1.04) rectangle +(0.2,0.2);
+\fill[LSred!80] (2.08,-1.04) rectangle +(0.2,0.2);
+\fill[LSred!80] (2.34,-1.04) rectangle +(0.2,0.2);
+\fill[LSred!80] (2.60,-1.04) rectangle +(0.2,0.2);
+\fill[LSred!80] (2.86,-1.04) rectangle +(0.2,0.2);
+\fill[LSred!80] (3.12,-1.04) rectangle +(0.2,0.2);
+\fill[LSred!80] (3.38,-1.04) rectangle +(0.2,0.2);
+\fill[LSred!80] (3.64,-1.04) rectangle +(0.2,0.2);
+\fill[LSred!80] (3.90,-1.04) rectangle +(0.2,0.2);
+\fill[LSred!80] (4.16,-1.04) rectangle +(0.2,0.2);
+\fill[LSred!80] (4.42,-1.04) rectangle +(0.2,0.2);
+\fill[LSred!80] (4.68,-1.04) rectangle +(0.2,0.2);
+\fill[LSred!80] (4.94,-1.04) rectangle +(0.2,0.2);
+\fill[LSred!80] (5.20,-1.04) rectangle +(0.2,0.2);
+\fill[LSred!80] (5.46,-1.04) rectangle +(0.2,0.2);
+\fill[LSred!80] (5.72,-1.04) rectangle +(0.2,0.2);
+\fill[LSred!80] (5.98,-1.04) rectangle +(0.2,0.2);
+\fill[LSred!80] (6.24,-1.04) rectangle +(0.2,0.2);
+\fill[LSred!80] (6.50,-1.04) rectangle +(0.2,0.2);
+\fill[LSred!80] (6.76,-1.04) rectangle +(0.2,0.2);
+\fill[LSred!80] (7.02,-1.04) rectangle +(0.2,0.2);
+\fill[LSred!80] (7.28,-1.04) rectangle +(0.2,0.2);
+\fill[LSred!80] (7.54,-1.04) rectangle +(0.2,0.2);
+\fill[LSred!80] (7.80,-1.04) rectangle +(0.2,0.2);
+\fill[LSred!80] (8.06,-1.04) rectangle +(0.2,0.2);
+\fill[LSred!80] (8.32,-1.04) rectangle +(0.2,0.2);
+\fill[LSred!80] (8.58,-1.04) rectangle +(0.2,0.2);
+\fill[LSred!80] (8.84,-1.04) rectangle +(0.2,0.2);
+\fill[LSred!80] (9.10,-1.04) rectangle +(0.2,0.2);
+\fill[LSred!80] (9.36,-1.04) rectangle +(0.2,0.2);
+\fill[LSred!80] (9.62,-1.04) rectangle +(0.2,0.2);
+\fill[LSred!80] (9.88,-1.04) rectangle +(0.2,0.2);
+\fill[LSred!80] (10.14,-1.04) rectangle +(0.2,0.2);
+\fill[LSred!80] (0.00,-1.30) rectangle +(0.2,0.2);
+\fill[LSred!80] (0.26,-1.30) rectangle +(0.2,0.2);
+\fill[LSred!80] (0.52,-1.30) rectangle +(0.2,0.2);
+\fill[LSred!80] (0.78,-1.30) rectangle +(0.2,0.2);
+\fill[LSred!80] (1.04,-1.30) rectangle +(0.2,0.2);
+\fill[LSred!80] (1.30,-1.30) rectangle +(0.2,0.2);
+\fill[LSred!80] (1.56,-1.30) rectangle +(0.2,0.2);
+\fill[LSred!80] (1.82,-1.30) rectangle +(0.2,0.2);
+\fill[LSred!80] (2.08,-1.30) rectangle +(0.2,0.2);
+\fill[LSred!80] (2.34,-1.30) rectangle +(0.2,0.2);
+\fill[LSred!80] (2.60,-1.30) rectangle +(0.2,0.2);
+\fill[LSred!80] (2.86,-1.30) rectangle +(0.2,0.2);
+\fill[LSred!80] (3.12,-1.30) rectangle +(0.2,0.2);
+\fill[LSred!80] (3.38,-1.30) rectangle +(0.2,0.2);
+\fill[LSred!80] (3.64,-1.30) rectangle +(0.2,0.2);
+\fill[LSred!80] (3.90,-1.30) rectangle +(0.2,0.2);
+\fill[LSred!80] (4.16,-1.30) rectangle +(0.2,0.2);
+\fill[LSred!80] (4.42,-1.30) rectangle +(0.2,0.2);
+\fill[LSred!80] (4.68,-1.30) rectangle +(0.2,0.2);
+\fill[LSred!80] (4.94,-1.30) rectangle +(0.2,0.2);
+\fill[LSred!80] (5.20,-1.30) rectangle +(0.2,0.2);
+\fill[LSred!80] (5.46,-1.30) rectangle +(0.2,0.2);
+\fill[LSred!80] (5.72,-1.30) rectangle +(0.2,0.2);
+\fill[LSred!80] (5.98,-1.30) rectangle +(0.2,0.2);
+\fill[LSred!80] (6.24,-1.30) rectangle +(0.2,0.2);
+\fill[LSred!80] (6.50,-1.30) rectangle +(0.2,0.2);
+\fill[LSred!80] (6.76,-1.30) rectangle +(0.2,0.2);
+\fill[LSred!80] (7.02,-1.30) rectangle +(0.2,0.2);
+\fill[LSred!80] (7.28,-1.30) rectangle +(0.2,0.2);
+\fill[LSred!80] (7.54,-1.30) rectangle +(0.2,0.2);
+\fill[LSred!80] (7.80,-1.30) rectangle +(0.2,0.2);
+\fill[LSred!80] (8.06,-1.30) rectangle +(0.2,0.2);
+\fill[LSred!80] (8.32,-1.30) rectangle +(0.2,0.2);
+\fill[LSred!80] (8.58,-1.30) rectangle +(0.2,0.2);
+\fill[LSred!80] (8.84,-1.30) rectangle +(0.2,0.2);
+\fill[LSred!80] (9.10,-1.30) rectangle +(0.2,0.2);
+\fill[LSred!80] (9.36,-1.30) rectangle +(0.2,0.2);
+\fill[LSred!80] (9.62,-1.30) rectangle +(0.2,0.2);
+\fill[LSred!80] (9.88,-1.30) rectangle +(0.2,0.2);
+\fill[LSred!80] (10.14,-1.30) rectangle +(0.2,0.2);
+\fill[LSred!80] (0.00,-1.56) rectangle +(0.2,0.2);
+\fill[LSred!80] (0.26,-1.56) rectangle +(0.2,0.2);
+\fill[LSred!80] (0.52,-1.56) rectangle +(0.2,0.2);
+\fill[LSred!80] (0.78,-1.56) rectangle +(0.2,0.2);
+\fill[LSred!80] (1.04,-1.56) rectangle +(0.2,0.2);
+\fill[LSred!80] (1.30,-1.56) rectangle +(0.2,0.2);
+\fill[LSred!80] (1.56,-1.56) rectangle +(0.2,0.2);
+\fill[LSred!80] (1.82,-1.56) rectangle +(0.2,0.2);
+\fill[LSred!80] (2.08,-1.56) rectangle +(0.2,0.2);
+\fill[LSred!80] (2.34,-1.56) rectangle +(0.2,0.2);
+\fill[LSred!80] (2.60,-1.56) rectangle +(0.2,0.2);
+\fill[LSred!80] (2.86,-1.56) rectangle +(0.2,0.2);
+\fill[LSred!80] (3.12,-1.56) rectangle +(0.2,0.2);
+\fill[LSred!80] (3.38,-1.56) rectangle +(0.2,0.2);
+\fill[LSred!80] (3.64,-1.56) rectangle +(0.2,0.2);
+\fill[LSred!80] (3.90,-1.56) rectangle +(0.2,0.2);
+\fill[LSred!80] (4.16,-1.56) rectangle +(0.2,0.2);
+\fill[LSred!80] (4.42,-1.56) rectangle +(0.2,0.2);
+\fill[LSred!80] (4.68,-1.56) rectangle +(0.2,0.2);
+\fill[LSred!80] (4.94,-1.56) rectangle +(0.2,0.2);
+\fill[LSred!80] (5.20,-1.56) rectangle +(0.2,0.2);
+\fill[LSred!80] (5.46,-1.56) rectangle +(0.2,0.2);
+\fill[LSred!80] (5.72,-1.56) rectangle +(0.2,0.2);
+\fill[LSred!80] (5.98,-1.56) rectangle +(0.2,0.2);
+\fill[LSred!80] (6.24,-1.56) rectangle +(0.2,0.2);
+\fill[LSred!80] (6.50,-1.56) rectangle +(0.2,0.2);
+\fill[LSred!80] (6.76,-1.56) rectangle +(0.2,0.2);
+\fill[LSred!80] (7.02,-1.56) rectangle +(0.2,0.2);
+\fill[LSred!80] (7.28,-1.56) rectangle +(0.2,0.2);
+\fill[LSred!80] (7.54,-1.56) rectangle +(0.2,0.2);
+\fill[LSred!80] (7.80,-1.56) rectangle +(0.2,0.2);
+\fill[LSred!80] (8.06,-1.56) rectangle +(0.2,0.2);
+\fill[LSred!80] (8.32,-1.56) rectangle +(0.2,0.2);
+\fill[LSred!80] (8.58,-1.56) rectangle +(0.2,0.2);
+\fill[LSred!80] (8.84,-1.56) rectangle +(0.2,0.2);
+\fill[LSred!80] (9.10,-1.56) rectangle +(0.2,0.2);
+\fill[LSred!80] (9.36,-1.56) rectangle +(0.2,0.2);
+\fill[LSred!80] (9.62,-1.56) rectangle +(0.2,0.2);
+\fill[LSred!80] (9.88,-1.56) rectangle +(0.2,0.2);
+\fill[LSred!80] (10.14,-1.56) rectangle +(0.2,0.2);
+\fill[LSred!80] (0.00,-1.82) rectangle +(0.2,0.2);
+\fill[LSred!80] (0.26,-1.82) rectangle +(0.2,0.2);
+\fill[LSred!80] (0.52,-1.82) rectangle +(0.2,0.2);
+\fill[LSred!80] (0.78,-1.82) rectangle +(0.2,0.2);
+\fill[LSred!80] (1.04,-1.82) rectangle +(0.2,0.2);
+\fill[LSred!80] (1.30,-1.82) rectangle +(0.2,0.2);
+\fill[LSred!80] (1.56,-1.82) rectangle +(0.2,0.2);
+\fill[LSred!80] (1.82,-1.82) rectangle +(0.2,0.2);
+\fill[LSred!80] (2.08,-1.82) rectangle +(0.2,0.2);
+\fill[LSred!80] (2.34,-1.82) rectangle +(0.2,0.2);
+\fill[LSred!80] (2.60,-1.82) rectangle +(0.2,0.2);
+\fill[LSred!80] (2.86,-1.82) rectangle +(0.2,0.2);
+\fill[LSred!80] (3.12,-1.82) rectangle +(0.2,0.2);
+\fill[LSred!80] (3.38,-1.82) rectangle +(0.2,0.2);
+\fill[LSred!80] (3.64,-1.82) rectangle +(0.2,0.2);
+\fill[LSred!80] (3.90,-1.82) rectangle +(0.2,0.2);
+\fill[LSred!80] (4.16,-1.82) rectangle +(0.2,0.2);
+\fill[LSred!80] (4.42,-1.82) rectangle +(0.2,0.2);
+\fill[LSred!80] (4.68,-1.82) rectangle +(0.2,0.2);
+\fill[LSred!80] (4.94,-1.82) rectangle +(0.2,0.2);
+\fill[LSred!80] (5.20,-1.82) rectangle +(0.2,0.2);
+\fill[LSred!80] (5.46,-1.82) rectangle +(0.2,0.2);
+\fill[LSred!80] (5.72,-1.82) rectangle +(0.2,0.2);
+\fill[LSred!80] (5.98,-1.82) rectangle +(0.2,0.2);
+\fill[LSred!80] (6.24,-1.82) rectangle +(0.2,0.2);
+\fill[LSred!80] (6.50,-1.82) rectangle +(0.2,0.2);
+\fill[LSred!80] (6.76,-1.82) rectangle +(0.2,0.2);
+\fill[LSred!80] (7.02,-1.82) rectangle +(0.2,0.2);
+\fill[LSred!80] (7.28,-1.82) rectangle +(0.2,0.2);
+\fill[LSred!80] (7.54,-1.82) rectangle +(0.2,0.2);
+\fill[LSred!80] (7.80,-1.82) rectangle +(0.2,0.2);
+\fill[LSred!80] (8.06,-1.82) rectangle +(0.2,0.2);
+\fill[LSred!80] (8.32,-1.82) rectangle +(0.2,0.2);
+\fill[LSred!80] (8.58,-1.82) rectangle +(0.2,0.2);
+\fill[LSred!80] (8.84,-1.82) rectangle +(0.2,0.2);
+\fill[LSred!80] (9.10,-1.82) rectangle +(0.2,0.2);
+\fill[LSred!80] (9.36,-1.82) rectangle +(0.2,0.2);
+\fill[LSred!80] (9.62,-1.82) rectangle +(0.2,0.2);
+\fill[LSred!80] (9.88,-1.82) rectangle +(0.2,0.2);
+\fill[LSred!80] (10.14,-1.82) rectangle +(0.2,0.2);
+\fill[LSred!80] (0.00,-2.08) rectangle +(0.2,0.2);
+\fill[LSred!80] (0.26,-2.08) rectangle +(0.2,0.2);
+\fill[LSred!80] (0.52,-2.08) rectangle +(0.2,0.2);
+\fill[LSred!80] (0.78,-2.08) rectangle +(0.2,0.2);
+\fill[LSred!80] (1.04,-2.08) rectangle +(0.2,0.2);
+\fill[LSred!80] (1.30,-2.08) rectangle +(0.2,0.2);
+\fill[LSred!80] (1.56,-2.08) rectangle +(0.2,0.2);
+\fill[LSred!80] (1.82,-2.08) rectangle +(0.2,0.2);
+\fill[LSred!80] (2.08,-2.08) rectangle +(0.2,0.2);
+\fill[LSred!80] (2.34,-2.08) rectangle +(0.2,0.2);
+\fill[LSred!80] (2.60,-2.08) rectangle +(0.2,0.2);
+\fill[LSred!80] (2.86,-2.08) rectangle +(0.2,0.2);
+\fill[LSred!80] (3.12,-2.08) rectangle +(0.2,0.2);
+\fill[LSred!80] (3.38,-2.08) rectangle +(0.2,0.2);
+\fill[LSred!80] (3.64,-2.08) rectangle +(0.2,0.2);
+\fill[LSred!80] (3.90,-2.08) rectangle +(0.2,0.2);
+\fill[LSred!80] (4.16,-2.08) rectangle +(0.2,0.2);
+\fill[LSred!80] (4.42,-2.08) rectangle +(0.2,0.2);
+\fill[LSred!80] (4.68,-2.08) rectangle +(0.2,0.2);
+\fill[LSred!80] (4.94,-2.08) rectangle +(0.2,0.2);
+\fill[LSred!80] (5.20,-2.08) rectangle +(0.2,0.2);
+\fill[LSred!80] (5.46,-2.08) rectangle +(0.2,0.2);
+\fill[LSred!80] (5.72,-2.08) rectangle +(0.2,0.2);
+\fill[LSred!80] (5.98,-2.08) rectangle +(0.2,0.2);
+\fill[LSred!80] (6.24,-2.08) rectangle +(0.2,0.2);
+\fill[LSred!80] (6.50,-2.08) rectangle +(0.2,0.2);
+\fill[LSred!80] (6.76,-2.08) rectangle +(0.2,0.2);
+\fill[LSred!80] (7.02,-2.08) rectangle +(0.2,0.2);
+\fill[LSred!80] (7.28,-2.08) rectangle +(0.2,0.2);
+\fill[LSred!80] (7.54,-2.08) rectangle +(0.2,0.2);
+\fill[LSred!80] (7.80,-2.08) rectangle +(0.2,0.2);
+\fill[LSred!80] (8.06,-2.08) rectangle +(0.2,0.2);
+\fill[LSred!80] (8.32,-2.08) rectangle +(0.2,0.2);
+\fill[LSred!80] (8.58,-2.08) rectangle +(0.2,0.2);
+\fill[LSred!80] (8.84,-2.08) rectangle +(0.2,0.2);
+\fill[LSred!80] (9.10,-2.08) rectangle +(0.2,0.2);
+\fill[LSred!80] (9.36,-2.08) rectangle +(0.2,0.2);
+\fill[LSred!80] (9.62,-2.08) rectangle +(0.2,0.2);
+\fill[LSred!80] (9.88,-2.08) rectangle +(0.2,0.2);
+\fill[LSred!80] (10.14,-2.08) rectangle +(0.2,0.2);
+\fill[LSred!80] (0.00,-2.34) rectangle +(0.2,0.2);
+\fill[LSred!80] (0.26,-2.34) rectangle +(0.2,0.2);
+\fill[LSred!80] (0.52,-2.34) rectangle +(0.2,0.2);
+\fill[LSred!80] (0.78,-2.34) rectangle +(0.2,0.2);
+\fill[LSred!80] (1.04,-2.34) rectangle +(0.2,0.2);
+\fill[LSred!80] (1.30,-2.34) rectangle +(0.2,0.2);
+\fill[LSred!80] (1.56,-2.34) rectangle +(0.2,0.2);
+\fill[LSred!80] (1.82,-2.34) rectangle +(0.2,0.2);
+\fill[LSred!80] (2.08,-2.34) rectangle +(0.2,0.2);
+\fill[LSred!80] (2.34,-2.34) rectangle +(0.2,0.2);
+\fill[LSred!80] (2.60,-2.34) rectangle +(0.2,0.2);
+\fill[LSred!80] (2.86,-2.34) rectangle +(0.2,0.2);
+\fill[LSred!80] (3.12,-2.34) rectangle +(0.2,0.2);
+\fill[LSred!80] (3.38,-2.34) rectangle +(0.2,0.2);
+\fill[LSred!80] (3.64,-2.34) rectangle +(0.2,0.2);
+\fill[LSred!80] (3.90,-2.34) rectangle +(0.2,0.2);
+\fill[LSred!80] (4.16,-2.34) rectangle +(0.2,0.2);
+\fill[LSred!80] (4.42,-2.34) rectangle +(0.2,0.2);
+\fill[LSred!80] (4.68,-2.34) rectangle +(0.2,0.2);
+\fill[LSred!80] (4.94,-2.34) rectangle +(0.2,0.2);
+\fill[LSred!80] (5.20,-2.34) rectangle +(0.2,0.2);
+\fill[LSred!80] (5.46,-2.34) rectangle +(0.2,0.2);
+\fill[LSred!80] (5.72,-2.34) rectangle +(0.2,0.2);
+\fill[LSred!80] (5.98,-2.34) rectangle +(0.2,0.2);
+\fill[LSred!80] (6.24,-2.34) rectangle +(0.2,0.2);
+\fill[LSred!80] (6.50,-2.34) rectangle +(0.2,0.2);
+\fill[LSred!80] (6.76,-2.34) rectangle +(0.2,0.2);
+\fill[LSred!80] (7.02,-2.34) rectangle +(0.2,0.2);
+\fill[LSred!80] (7.28,-2.34) rectangle +(0.2,0.2);
+\fill[LSred!80] (7.54,-2.34) rectangle +(0.2,0.2);
+\fill[LSred!80] (7.80,-2.34) rectangle +(0.2,0.2);
+\fill[LSred!80] (8.06,-2.34) rectangle +(0.2,0.2);
+\fill[LSred!80] (8.32,-2.34) rectangle +(0.2,0.2);
+\fill[LSred!80] (8.58,-2.34) rectangle +(0.2,0.2);
+\fill[LSred!80] (8.84,-2.34) rectangle +(0.2,0.2);
+\fill[LSred!80] (9.10,-2.34) rectangle +(0.2,0.2);
+\fill[LSred!80] (9.36,-2.34) rectangle +(0.2,0.2);
+\fill[LSred!80] (9.62,-2.34) rectangle +(0.2,0.2);
+\fill[LSred!80] (9.88,-2.34) rectangle +(0.2,0.2);
+\fill[LSred!80] (10.14,-2.34) rectangle +(0.2,0.2);
+\fill[LSred!80] (0.00,-2.60) rectangle +(0.2,0.2);
+\fill[LSred!80] (0.26,-2.60) rectangle +(0.2,0.2);
+\fill[LSred!80] (0.52,-2.60) rectangle +(0.2,0.2);
+\fill[LSred!80] (0.78,-2.60) rectangle +(0.2,0.2);
+\fill[LSred!80] (1.04,-2.60) rectangle +(0.2,0.2);
+\fill[LSred!80] (1.30,-2.60) rectangle +(0.2,0.2);
+\fill[LSred!80] (1.56,-2.60) rectangle +(0.2,0.2);
+\fill[LSred!80] (1.82,-2.60) rectangle +(0.2,0.2);
+\fill[LSred!80] (2.08,-2.60) rectangle +(0.2,0.2);
+\fill[LSred!80] (2.34,-2.60) rectangle +(0.2,0.2);
+\fill[LSred!80] (2.60,-2.60) rectangle +(0.2,0.2);
+\fill[LSred!80] (2.86,-2.60) rectangle +(0.2,0.2);
+\fill[LSred!80] (3.12,-2.60) rectangle +(0.2,0.2);
+\fill[LSred!80] (3.38,-2.60) rectangle +(0.2,0.2);
+\fill[LSred!80] (3.64,-2.60) rectangle +(0.2,0.2);
+\fill[LSred!80] (3.90,-2.60) rectangle +(0.2,0.2);
+\fill[LSred!80] (4.16,-2.60) rectangle +(0.2,0.2);
+\fill[LSred!80] (4.42,-2.60) rectangle +(0.2,0.2);
+\fill[LSred!80] (4.68,-2.60) rectangle +(0.2,0.2);
+\fill[LSred!80] (4.94,-2.60) rectangle +(0.2,0.2);
+\fill[LSred!80] (5.20,-2.60) rectangle +(0.2,0.2);
+\fill[LSred!80] (5.46,-2.60) rectangle +(0.2,0.2);
+\fill[LSred!80] (5.72,-2.60) rectangle +(0.2,0.2);
+\fill[LSred!80] (5.98,-2.60) rectangle +(0.2,0.2);
+\fill[LSred!80] (6.24,-2.60) rectangle +(0.2,0.2);
+\fill[LSred!80] (6.50,-2.60) rectangle +(0.2,0.2);
+\fill[LSred!80] (6.76,-2.60) rectangle +(0.2,0.2);
+\fill[LSred!80] (7.02,-2.60) rectangle +(0.2,0.2);
+\fill[LSred!80] (7.28,-2.60) rectangle +(0.2,0.2);
+\fill[LSred!80] (7.54,-2.60) rectangle +(0.2,0.2);
+\fill[LSred!80] (7.80,-2.60) rectangle +(0.2,0.2);
+\fill[LSred!80] (8.06,-2.60) rectangle +(0.2,0.2);
+\fill[LSred!80] (8.32,-2.60) rectangle +(0.2,0.2);
+\fill[LSred!80] (8.58,-2.60) rectangle +(0.2,0.2);
+\fill[LSred!80] (8.84,-2.60) rectangle +(0.2,0.2);
+\fill[LSred!80] (9.10,-2.60) rectangle +(0.2,0.2);
+\fill[LSred!80] (9.36,-2.60) rectangle +(0.2,0.2);
+\fill[LSred!80] (9.62,-2.60) rectangle +(0.2,0.2);
+\fill[LSred!80] (9.88,-2.60) rectangle +(0.2,0.2);
+\fill[LSred!80] (10.14,-2.60) rectangle +(0.2,0.2);
+\fill[LSred!80] (0.00,-2.86) rectangle +(0.2,0.2);
+\fill[LSred!80] (0.26,-2.86) rectangle +(0.2,0.2);
+\fill[LSred!80] (0.52,-2.86) rectangle +(0.2,0.2);
+\fill[LSred!80] (0.78,-2.86) rectangle +(0.2,0.2);
+\fill[LSred!80] (1.04,-2.86) rectangle +(0.2,0.2);
+\fill[LSred!80] (1.30,-2.86) rectangle +(0.2,0.2);
+\fill[LSred!80] (1.56,-2.86) rectangle +(0.2,0.2);
+\fill[LSred!80] (1.82,-2.86) rectangle +(0.2,0.2);
+\fill[LSred!80] (2.08,-2.86) rectangle +(0.2,0.2);
+\fill[LSred!80] (2.34,-2.86) rectangle +(0.2,0.2);
+\fill[LSred!80] (2.60,-2.86) rectangle +(0.2,0.2);
+\fill[LSred!80] (2.86,-2.86) rectangle +(0.2,0.2);
+\fill[LSred!80] (3.12,-2.86) rectangle +(0.2,0.2);
+\fill[LSred!80] (3.38,-2.86) rectangle +(0.2,0.2);
+\fill[LSred!80] (3.64,-2.86) rectangle +(0.2,0.2);
+\fill[LSred!80] (3.90,-2.86) rectangle +(0.2,0.2);
+\fill[LSred!80] (4.16,-2.86) rectangle +(0.2,0.2);
+\fill[LSred!80] (4.42,-2.86) rectangle +(0.2,0.2);
+\fill[LSred!80] (4.68,-2.86) rectangle +(0.2,0.2);
+\fill[LSred!80] (4.94,-2.86) rectangle +(0.2,0.2);
+\fill[LSred!80] (5.20,-2.86) rectangle +(0.2,0.2);
+\fill[LSred!80] (5.46,-2.86) rectangle +(0.2,0.2);
+\fill[LSred!80] (5.72,-2.86) rectangle +(0.2,0.2);
+\fill[LSred!80] (5.98,-2.86) rectangle +(0.2,0.2);
+\fill[LSred!80] (6.24,-2.86) rectangle +(0.2,0.2);
+\fill[LSred!80] (6.50,-2.86) rectangle +(0.2,0.2);
+\fill[LSred!80] (6.76,-2.86) rectangle +(0.2,0.2);
+\fill[LSred!80] (7.02,-2.86) rectangle +(0.2,0.2);
+\fill[LSred!80] (7.28,-2.86) rectangle +(0.2,0.2);
+\fill[LSred!80] (7.54,-2.86) rectangle +(0.2,0.2);
+\fill[LSred!80] (7.80,-2.86) rectangle +(0.2,0.2);
+\fill[LSred!80] (8.06,-2.86) rectangle +(0.2,0.2);
+\fill[LSred!80] (8.32,-2.86) rectangle +(0.2,0.2);
+\fill[LSred!80] (8.58,-2.86) rectangle +(0.2,0.2);
+\fill[LSred!80] (8.84,-2.86) rectangle +(0.2,0.2);
+\fill[LSred!80] (9.10,-2.86) rectangle +(0.2,0.2);
+\fill[LSred!80] (9.36,-2.86) rectangle +(0.2,0.2);
+\fill[LSred!80] (9.62,-2.86) rectangle +(0.2,0.2);
+\fill[LSred!80] (9.88,-2.86) rectangle +(0.2,0.2);
+\fill[LSred!80] (10.14,-2.86) rectangle +(0.2,0.2);
+\fill[LSred!80] (0.00,-3.12) rectangle +(0.2,0.2);
+\fill[LSred!80] (0.26,-3.12) rectangle +(0.2,0.2);
+\fill[LSred!80] (0.52,-3.12) rectangle +(0.2,0.2);
+\fill[LSred!80] (0.78,-3.12) rectangle +(0.2,0.2);
+\fill[LSred!80] (1.04,-3.12) rectangle +(0.2,0.2);
+\fill[LSred!80] (1.30,-3.12) rectangle +(0.2,0.2);
+\fill[LSred!80] (1.56,-3.12) rectangle +(0.2,0.2);
+\fill[LSred!80] (1.82,-3.12) rectangle +(0.2,0.2);
+\fill[LSred!80] (2.08,-3.12) rectangle +(0.2,0.2);
+\fill[LSred!80] (2.34,-3.12) rectangle +(0.2,0.2);
+\fill[LSred!80] (2.60,-3.12) rectangle +(0.2,0.2);}
+\end{tikzpicture}
+\column{0.36\textwidth}
+\vspace{0.3cm}
+\only<1>{প্রতিটা ছোট বর্গ = আমাদের corpus-এর একটা real matrix। মোট \textbf{927}টা।}
+\only<2->{{\Huge\bfseries\color{LSred} 491}\par {\large of 927 (53\%)}\par\vspace{0.3cm}
+লাল বর্গগুলোতে অন্তত একটা row-এ $a_{ii}=0$।\par\vspace{0.2cm}
+অর্ধেকের বেশি matrix-এ Jacobi, Gauss-Seidel, SOR — \rd{তিনটাই} চালানো যায় না।}
+\only<3>{\par\vspace{0.3cm}\begin{block}{প্রশ্ন}এটা কি matrix-এর দোষ?\end{block}}
+\end{columns}
+\end{frame}
+
+
+\begin{frame}{২. উদাহরণ: দুইটা সমীকরণ, একটা শূন্য}
+\begin{columns}[c]
+\column{0.42\textwidth}
+\centering
+\only<1>{\begin{tikzpicture}[scale=1.18,every node/.style={transform shape}]
+\path[use as bounding box] (-1.6,-1.8) rectangle (4.2,1.0);
+\node[cell,zero] (a-0-0) at (0.000,0.000) {$0$};
+\node[cell,] (a-0-1) at (0.900,0.000) {$5$};
+\node[cell,] (a-1-0) at (0.000,-0.900) {$3$};
+\node[cell,diagc,] (a-1-1) at (0.900,-0.900) {$1$};
+\node[cell,] (a-0-b) at (2.040,0.000) {$5$};
+\node[cell,] (a-1-b) at (2.040,-0.900) {$4$};
+\draw[LSgray,thick,densely dotted] (1.500,0.470) -- (1.500,-1.370);
+\draw[thick] (-0.380,0.470) -- (-0.510,0.470) -- (-0.510,-1.370) -- (-0.380,-1.370);
+\draw[thick] (2.420,0.470) -- (2.550,0.470) -- (2.550,-1.370) -- (2.420,-1.370);
+\node[tag,tagA] at (-0.930,0.000) {r1};
+\node[tag,tagB] at (-0.930,-0.900) {r2};
+\end{tikzpicture}}%
+\only<2>{\begin{tikzpicture}[scale=1.18,every node/.style={transform shape}]
+\path[use as bounding box] (-1.6,-1.8) rectangle (4.2,1.0);
+\node[cell,zero] (a-0-0) at (0.000,0.000) {$0$};
+\node[cell,hl] (a-0-1) at (0.900,0.000) {$5$};
+\node[cell,hlr] (a-1-0) at (0.000,-0.900) {$3$};
+\node[cell,diagc,hlr] (a-1-1) at (0.900,-0.900) {$1$};
+\node[cell,hl] (a-0-b) at (2.040,0.000) {$5$};
+\node[cell,hlr] (a-1-b) at (2.040,-0.900) {$4$};
+\draw[LSgray,thick,densely dotted] (1.500,0.470) -- (1.500,-1.370);
+\draw[thick] (-0.380,0.470) -- (-0.510,0.470) -- (-0.510,-1.370) -- (-0.380,-1.370);
+\draw[thick] (2.420,0.470) -- (2.550,0.470) -- (2.550,-1.370) -- (2.420,-1.370);
+\node[tag,tagA] at (-0.930,0.000) {r1};
+\node[tag,tagB] at (-0.930,-0.900) {r2};
+\draw[-{Stealth[length=2.2mm]},LSred,very thick] (2.800,0.000) to[bend left=55] (2.800,-0.900);
+\draw[-{Stealth[length=2.2mm]},LSred,very thick] (2.850,-0.900) to[bend left=55] (2.850,0.000);
+\end{tikzpicture}}%
+\only<3->{\begin{tikzpicture}[scale=1.18,every node/.style={transform shape}]
+\path[use as bounding box] (-1.6,-1.8) rectangle (4.2,1.0);
+\node[cell,dg] (a-0-0) at (0.000,0.000) {$3$};
+\node[cell,] (a-0-1) at (0.900,0.000) {$1$};
+\node[cell,] (a-1-0) at (0.000,-0.900) {$0$};
+\node[cell,dg] (a-1-1) at (0.900,-0.900) {$5$};
+\node[cell,] (a-0-b) at (2.040,0.000) {$4$};
+\node[cell,] (a-1-b) at (2.040,-0.900) {$5$};
+\draw[LSgray,thick,densely dotted] (1.500,0.470) -- (1.500,-1.370);
+\draw[thick] (-0.380,0.470) -- (-0.510,0.470) -- (-0.510,-1.370) -- (-0.380,-1.370);
+\draw[thick] (2.420,0.470) -- (2.550,0.470) -- (2.550,-1.370) -- (2.420,-1.370);
+\node[tag,tagB] at (-0.930,0.000) {r2};
+\node[tag,tagA] at (-0.930,-0.900) {r1};
+\end{tikzpicture}}
+\par\vspace{0.2cm}{\scriptsize\color{LSgray} বামে $[A \mid b]$; রঙিন ট্যাগ বলে row-টা আসলে কোন সমীকরণ}
+\column{0.56\textwidth}
+\begin{overlayarea}{\linewidth}{5cm}
+\only<1>{
+\textbf{সমীকরণ দুটো:}\par\vspace{0.1cm}
+\colorbox{LSteal!15}{r1:\; $0\cdot x_1 + 5x_2 = 5$}\par
+\colorbox{LSgold!25}{r2:\; $3x_1 + 1\cdot x_2 = 4$}\par\vspace{0.3cm}
+প্রথম row-এর diagonal $a_{11} = 0$ \xmark\par
+Jacobi-কে $x_1 = \frac{5 - 5x_2}{0}$ হিসাব করতে হবে — অসম্ভব।}
+\only<2>{
+\textbf{বুদ্ধিটা:} সমীকরণ দুটো কাগজে উপর-নিচ বদলে লিখলে কী হয়?\par\vspace{0.2cm}
+পুরো row সরে — $A$-এর অংশ আর $b$-এর অংশ \textbf{একসাথে}।\par\vspace{0.2cm}
+লাল তীর: r1 নিচে যাচ্ছে, r2 উপরে আসছে।}
+\only<3>{
+\textbf{Swap-এর পর:}\par\vspace{0.1cm}
+\colorbox{LSgold!25}{r2:\; $3x_1 + 1\cdot x_2 = 4$}\par
+\colorbox{LSteal!15}{r1:\; $0\cdot x_1 + 5x_2 = 5$}\par\vspace{0.3cm}
+diagonal এখন $3$ আর $5$ — দুটোই nonzero \cmark\par
+সমীকরণ একটাও বদলায়নি, শুধু লেখার ক্রম বদলেছে।}
+\only<4>{
+\textbf{উত্তর কি একই?} $x = (1, 1)$ বসাই:\par\vspace{0.1cm}
+r2:\; $3(1) + 1(1) = 4$ \cmark \qquad r1:\; $5(1) = 5$ \cmark\par\vspace{0.3cm}
+আগের সিস্টেমেও ঠিক এই $x$-ই উত্তর ছিল। \gr{একই সমাধান।}}
+\only<5>{
+\textbf{এখন Jacobi চালাই} ($x^{(0)} = (0,0)$ থেকে):\par\vspace{0.15cm}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{ccc}
+\toprule ধাপ & $x_1 = \frac{4 - x_2}{3}$ & $x_2 = \frac{5}{5}$\\\midrule
+1 & $1.333$ & $1$\\
+2 & $1.000$ & $1$\\\bottomrule
+\end{tabular}\par\vspace{0.2cm}
+যে method আগে শুরুই করা যেত না, সে 2 ধাপে উত্তর দিল।}
+\end{overlayarea}
+\end{columns}
+\end{frame}
+
+
+\begin{frame}{২. গণিতের ভাষায়: permutation matrix $P$}
+\begin{center}
+\begin{tikzpicture}[scale=1.18,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-1.6) rectangle (6.6,0.6);
+\node[cell,] (p-0-0) at (0.000,0.000) {$0$};
+\node[cell,hl] (p-0-1) at (0.800,0.000) {$1$};
+\node[cell,hl] (p-1-0) at (0.000,-0.800) {$1$};
+\node[cell,] (p-1-1) at (0.800,-0.800) {$0$};
+\draw[thick] (-0.330,0.420) -- (-0.460,0.420) -- (-0.460,-1.220) -- (-0.330,-1.220);
+\draw[thick] (1.130,0.420) -- (1.260,0.420) -- (1.260,-1.220) -- (1.130,-1.220);\node[cell,zero] (q-0-0) at (2.300,0.000) {$0$};
+\node[cell,] (q-0-1) at (3.100,0.000) {$5$};
+\node[cell,] (q-1-0) at (2.300,-0.800) {$3$};
+\node[cell,diagc,] (q-1-1) at (3.100,-0.800) {$1$};
+\draw[thick] (1.970,0.420) -- (1.840,0.420) -- (1.840,-1.220) -- (1.970,-1.220);
+\draw[thick] (3.430,0.420) -- (3.560,0.420) -- (3.560,-1.220) -- (3.430,-1.220);\node[cell,dg] (r-0-0) at (5.100,0.000) {$3$};
+\node[cell,] (r-0-1) at (5.900,0.000) {$1$};
+\node[cell,] (r-1-0) at (5.100,-0.800) {$0$};
+\node[cell,dg] (r-1-1) at (5.900,-0.800) {$5$};
+\draw[thick] (4.770,0.420) -- (4.640,0.420) -- (4.640,-1.220) -- (4.770,-1.220);
+\draw[thick] (6.230,0.420) -- (6.360,0.420) -- (6.360,-1.220) -- (6.230,-1.220);
+\node at (1.45,-0.4) {$\times$};
+\node at (4.25,-0.4) {$=$};
+\node[below=2pt, font=\small] at (0.4,-1.0) {$P$};
+\node[below=2pt, font=\small] at (2.7,-1.0) {$A$};
+\node[below=2pt, font=\small] at (5.5,-1.0) {$A' = PA$};
+
+\end{tikzpicture}
+\end{center}
+\begin{overlayarea}{\textwidth}{4cm}
+\only<1>{$P$ হলো identity matrix-এর row-গুলো অদলবদল করা একটা matrix। প্রতিটা row আর column-এ ঠিক একটা $1$।
+$P$ দিয়ে বাম দিক থেকে গুণ করা মানেই $A$-এর row-গুলো ঠিক সেই ক্রমে সাজানো।}
+\only<2>{দুই পাশেই একই $P$ দিয়ে গুণ করি:
+\[ A x = b \;\;\Longrightarrow\;\; \underbrace{PA}_{A'}\,x = \underbrace{Pb}_{b'} \]
+যে $x$ আসল সিস্টেম মানে, সে নতুন সিস্টেমও মানে।}
+\only<3>{\begin{exampleblock}{সবচেয়ে গুরুত্বপূর্ণ কথা}
+আমরা শুধু row সরাচ্ছি, column না। তাই $x$-এর ক্রম একই থাকে — solve করার পর
+\textbf{কিছুই উল্টে ফেরত সাজাতে হয় না} (code: \texttt{apply\_permutation})।
+\end{exampleblock}}
+\end{overlayarea}
+\end{frame}
+
+
+\begin{frame}{৩. আর কোনো উপায় কি আছে? চারটা বিকল্প যাচাই}
+\small
+\begin{overlayarea}{\textwidth}{5.3cm}
+\only<1->{\textbf{বিকল্প ১: প্রতিটা row-কে কোনো সংখ্যা দিয়ে গুণ (row scaling, $RA$)}\par
+\only<1>{Jacobi-র iteration matrix $T_J = I - D^{-1}A$। Row scale করলে $A \to RA$, আর diagonal $D \to RD$।}%
+\only<2->{$T_J' = I - (RD)^{-1}(RA) = I - D^{-1}R^{-1}RA = I - D^{-1}A = T_J$ \;\; \xmark\; হুবহু একই। কোনো লাভ নেই।}\par\vspace{0.25cm}}
+\only<3->{\textbf{বিকল্প ২: column scaling ($AC$)}\par
+$T_J' = C^{-1}\,T_J\,C$ — এটা similarity transform। eigenvalue বদলায় না, তাই $\rho$ বদলায় না \xmark\par\vspace{0.25cm}}
+\only<4->{\textbf{বিকল্প ৩: row আর column একসাথে permute ($PAP^T$, যেমন RCM)}\par
+diagonal-এর entry-গুলো শুধু জায়গা বদলায়, সেট একই থাকে। শূন্যটা diagonal-এই থেকে যায় \xmark\;
+(পরের পাতায় simulation)। বাস্তব matrix-এ $\rho$: $0.99012 \to 0.99011$।\par\vspace{0.25cm}}
+\only<5->{\textbf{বিকল্প ৪: শুধু row permutation ($PA$)}\par
+একমাত্র এটাই ঠিক করে \emph{কোন সংখ্যাগুলো} diagonal-এ বসবে \cmark}
+\end{overlayarea}
+\only<5>{\colorbox{LSteal!15}{\strut উপসংহার: তাই খোঁজাখুঁজি শুধু row permutation-এর মধ্যে। এটা অনুমান না, প্রমাণ।}}
+\end{frame}
+
+
+\begin{frame}{৩. Simulation: $PAP^T$ কেন শূন্য সরাতে পারে না}
+\begin{columns}[c]
+\column{0.45\textwidth}\centering
+\only<1>{\begin{tikzpicture}[scale=1.18,every node/.style={transform shape}]
+\path[use as bounding box] (-1.3,-2.0) rectangle (3.4,1.0);
+\node[cell,zero] (s-0-0) at (0.000,0.000) {$0$};
+\node[cell,] (s-0-1) at (0.720,0.000) {$2$};
+\node[cell,] (s-0-2) at (1.440,0.000) {$1$};
+\node[cell,] (s-1-0) at (0.000,-0.720) {$3$};
+\node[cell,diagc,] (s-1-1) at (0.720,-0.720) {$4$};
+\node[cell,] (s-1-2) at (1.440,-0.720) {$0$};
+\node[cell,] (s-2-0) at (0.000,-1.440) {$1$};
+\node[cell,] (s-2-1) at (0.720,-1.440) {$0$};
+\node[cell,diagc,] (s-2-2) at (1.440,-1.440) {$5$};
+\draw[thick] (-0.290,0.380) -- (-0.420,0.380) -- (-0.420,-1.820) -- (-0.290,-1.820);
+\draw[thick] (1.730,0.380) -- (1.860,0.380) -- (1.860,-1.820) -- (1.730,-1.820);
+\node[tag,tagA] at (-0.840,0.000) {r1};
+\node[tag,tagB] at (-0.840,-0.720) {r2};
+\node[tag,tagC] at (-0.840,-1.440) {r3};
+\node[colh] at (0.000,0.630) {c1};
+\node[colh] at (0.720,0.630) {c2};
+\node[colh] at (1.440,0.630) {c3};
+\end{tikzpicture}}%
+\only<2>{\begin{tikzpicture}[scale=1.18,every node/.style={transform shape}]
+\path[use as bounding box] (-1.3,-2.0) rectangle (3.4,1.0);
+\node[cell,zero] (s-0-0) at (0.000,0.000) {$0$};
+\node[cell,] (s-0-1) at (0.720,0.000) {$2$};
+\node[cell,] (s-0-2) at (1.440,0.000) {$1$};
+\node[cell,] (s-1-0) at (0.000,-0.720) {$3$};
+\node[cell,diagc,] (s-1-1) at (0.720,-0.720) {$4$};
+\node[cell,] (s-1-2) at (1.440,-0.720) {$0$};
+\node[cell,] (s-2-0) at (0.000,-1.440) {$1$};
+\node[cell,] (s-2-1) at (0.720,-1.440) {$0$};
+\node[cell,diagc,] (s-2-2) at (1.440,-1.440) {$5$};
+\draw[thick] (-0.290,0.380) -- (-0.420,0.380) -- (-0.420,-1.820) -- (-0.290,-1.820);
+\draw[thick] (1.730,0.380) -- (1.860,0.380) -- (1.860,-1.820) -- (1.730,-1.820);
+\node[tag,tagA] at (-0.840,0.000) {r1};
+\node[tag,tagB] at (-0.840,-0.720) {r2};
+\node[tag,tagC] at (-0.840,-1.440) {r3};
+\node[colh] at (0.000,0.630) {c1};
+\node[colh] at (0.720,0.630) {c2};
+\node[colh] at (1.440,0.630) {c3};
+\draw[-{Stealth[length=2.2mm]},LSred,very thick] (2.110,0.000) to[bend left=55] (2.110,-0.720);
+\draw[-{Stealth[length=2.2mm]},LSred,very thick] (2.160,-0.720) to[bend left=55] (2.160,0.000);
+\end{tikzpicture}}%
+\only<3>{\begin{tikzpicture}[scale=1.18,every node/.style={transform shape}]
+\path[use as bounding box] (-1.3,-2.0) rectangle (3.4,1.0);
+\node[cell,diagc,] (s-0-0) at (0.000,0.000) {$3$};
+\node[cell,] (s-0-1) at (0.720,0.000) {$4$};
+\node[cell,] (s-0-2) at (1.440,0.000) {$0$};
+\node[cell,hl] (s-1-0) at (0.000,-0.720) {$0$};
+\node[cell,diagc,hl] (s-1-1) at (0.720,-0.720) {$2$};
+\node[cell,] (s-1-2) at (1.440,-0.720) {$1$};
+\node[cell,] (s-2-0) at (0.000,-1.440) {$1$};
+\node[cell,] (s-2-1) at (0.720,-1.440) {$0$};
+\node[cell,diagc,] (s-2-2) at (1.440,-1.440) {$5$};
+\draw[thick] (-0.290,0.380) -- (-0.420,0.380) -- (-0.420,-1.820) -- (-0.290,-1.820);
+\draw[thick] (1.730,0.380) -- (1.860,0.380) -- (1.860,-1.820) -- (1.730,-1.820);
+\node[tag,tagB] at (-0.840,0.000) {r2};
+\node[tag,tagA] at (-0.840,-0.720) {r1};
+\node[tag,tagC] at (-0.840,-1.440) {r3};
+\node[colh] at (0.000,0.630) {c1};
+\node[colh] at (0.720,0.630) {c2};
+\node[colh] at (1.440,0.630) {c3};
+\draw[-{Stealth[length=2mm]},LSpurple,very thick] (0,0.75) to[bend left=50] (0.72,0.75);\draw[-{Stealth[length=2mm]},LSpurple,very thick] (0.72,0.8) to[bend left=50] (0,0.8);
+\end{tikzpicture}}%
+\only<4>{\begin{tikzpicture}[scale=1.18,every node/.style={transform shape}]
+\path[use as bounding box] (-1.3,-2.0) rectangle (3.4,1.0);
+\node[cell,diagc,] (s-0-0) at (0.000,0.000) {$4$};
+\node[cell,] (s-0-1) at (0.720,0.000) {$3$};
+\node[cell,] (s-0-2) at (1.440,0.000) {$0$};
+\node[cell,] (s-1-0) at (0.000,-0.720) {$2$};
+\node[cell,zero] (s-1-1) at (0.720,-0.720) {$0$};
+\node[cell,] (s-1-2) at (1.440,-0.720) {$1$};
+\node[cell,] (s-2-0) at (0.000,-1.440) {$0$};
+\node[cell,] (s-2-1) at (0.720,-1.440) {$1$};
+\node[cell,diagc,] (s-2-2) at (1.440,-1.440) {$5$};
+\draw[thick] (-0.290,0.380) -- (-0.420,0.380) -- (-0.420,-1.820) -- (-0.290,-1.820);
+\draw[thick] (1.730,0.380) -- (1.860,0.380) -- (1.860,-1.820) -- (1.730,-1.820);
+\node[tag,tagB] at (-0.840,0.000) {r2};
+\node[tag,tagA] at (-0.840,-0.720) {r1};
+\node[tag,tagC] at (-0.840,-1.440) {r3};
+\node[colh] at (0,0.61) {c2}; \node[colh] at (0.72,0.61) {c1}; \node[colh] at (1.44,0.61) {c3};
+\end{tikzpicture}}%
+\only<5>{\begin{tikzpicture}[scale=1.18,every node/.style={transform shape}]
+\path[use as bounding box] (-1.3,-2.0) rectangle (3.4,1.0);
+\node[cell,dg] (s-0-0) at (0.000,0.000) {$3$};
+\node[cell,] (s-0-1) at (0.720,0.000) {$4$};
+\node[cell,] (s-0-2) at (1.440,0.000) {$0$};
+\node[cell,] (s-1-0) at (0.000,-0.720) {$0$};
+\node[cell,dg] (s-1-1) at (0.720,-0.720) {$2$};
+\node[cell,] (s-1-2) at (1.440,-0.720) {$1$};
+\node[cell,] (s-2-0) at (0.000,-1.440) {$1$};
+\node[cell,] (s-2-1) at (0.720,-1.440) {$0$};
+\node[cell,dg] (s-2-2) at (1.440,-1.440) {$5$};
+\draw[thick] (-0.290,0.380) -- (-0.420,0.380) -- (-0.420,-1.820) -- (-0.290,-1.820);
+\draw[thick] (1.730,0.380) -- (1.860,0.380) -- (1.860,-1.820) -- (1.730,-1.820);
+\node[tag,tagB] at (-0.840,0.000) {r2};
+\node[tag,tagA] at (-0.840,-0.720) {r1};
+\node[tag,tagC] at (-0.840,-1.440) {r3};
+\node[colh] at (0.000,0.630) {c1};
+\node[colh] at (0.720,0.630) {c2};
+\node[colh] at (1.440,0.630) {c3};
+\end{tikzpicture}}
+\column{0.53\textwidth}
+\begin{overlayarea}{\linewidth}{5cm}
+\only<1>{diagonal-এ আছে $\{0, 4, 5\}$। $a_{11}=0$ \xmark\par\vspace{0.2cm}
+দেখি symmetric permutation (row 1$\leftrightarrow$2 \emph{এবং} column 1$\leftrightarrow$2) কী করে।}
+\only<2>{প্রথমে row 1 আর row 2 অদলবদল...}
+\only<3>{row swap-এর পর diagonal-এ ছিল $3, 2, 5$ — ভালোই!\par\vspace{0.2cm}
+কিন্তু symmetric permutation-এ column-ও একইভাবে সরাতে হয়। বেগুনি তীর: column 1$\leftrightarrow$2।}
+\only<4>{column swap-এর পর diagonal-এ $\{4, 0, 5\}$ — \rd{সেই একই সেট!}\par\vspace{0.2cm}
+শূন্যটা শুধু $(1,1)$ থেকে $(2,2)$-তে সরে গেছে। diagonal-এ এখনো শূন্য \xmark\par\vspace{0.2cm}
+$PAP^T$ সবসময় এটাই করে: diagonal entry-গুলো নিজেদের মধ্যে জায়গা বদলায়, নতুন কেউ আসে না।}
+\only<5>{\textbf{শুধু row swap} (column না ছুঁয়ে) করলে diagonal-এ $3, 2, 5$ \cmark\par\vspace{0.2cm}
+নতুন entry diagonal-এ এসেছে। এজন্যই আমাদের lever হলো \bn{শুধু row permutation}।}
+\end{overlayarea}
+\end{columns}
+\end{frame}
+
+
+\begin{frame}{৪. একটু বড় উদাহরণ: 4$\times$4, দুইটা শূন্য}
+\begin{columns}[c]
+\column{0.42\textwidth}\centering
+\begin{tikzpicture}[scale=1.18,every node/.style={transform shape}]
+\path[use as bounding box] (-1.3,-2.6) rectangle (3.3,0.9);
+\node[cell,zero] (f-0-0) at (0.000,0.000) {$0$};
+\node[cell,] (f-0-1) at (0.680,0.000) {$1$};
+\node[cell,] (f-0-2) at (1.360,0.000) {$5$};
+\node[cell,] (f-0-3) at (2.040,0.000) {$1$};
+\node[cell,] (f-1-0) at (0.000,-0.680) {$5$};
+\node[cell,diagc,] (f-1-1) at (0.680,-0.680) {$1$};
+\node[cell,] (f-1-2) at (1.360,-0.680) {$0$};
+\node[cell,] (f-1-3) at (2.040,-0.680) {$1$};
+\node[cell,] (f-2-0) at (0.000,-1.360) {$1$};
+\node[cell,] (f-2-1) at (0.680,-1.360) {$0$};
+\node[cell,diagc,] (f-2-2) at (1.360,-1.360) {$1$};
+\node[cell,] (f-2-3) at (2.040,-1.360) {$6$};
+\node[cell,] (f-3-0) at (0.000,-2.040) {$1$};
+\node[cell,] (f-3-1) at (0.680,-2.040) {$6$};
+\node[cell,] (f-3-2) at (1.360,-2.040) {$1$};
+\node[cell,zero] (f-3-3) at (2.040,-2.040) {$0$};
+\draw[thick] (-0.270,0.360) -- (-0.400,0.360) -- (-0.400,-2.400) -- (-0.270,-2.400);
+\draw[thick] (2.310,0.360) -- (2.440,0.360) -- (2.440,-2.400) -- (2.310,-2.400);
+\node[tag,tagA] at (-0.820,0.000) {r1};
+\node[tag,tagB] at (-0.820,-0.680) {r2};
+\node[tag,tagC] at (-0.820,-1.360) {r3};
+\node[tag,tagD] at (-0.820,-2.040) {r4};
+\node[colh] at (0.000,0.610) {c1};
+\node[colh] at (0.680,0.610) {c2};
+\node[colh] at (1.360,0.610) {c3};
+\node[colh] at (2.040,0.610) {c4};
+\end{tikzpicture}
+\column{0.56\textwidth}
+\begin{overlayarea}{\linewidth}{5.2cm}
+\only<1>{diagonal: $0,\;1,\;1,\;0$ — দুইটা শূন্য \xmark\par\vspace{0.2cm}
+প্রতিটা row-এ একটা বড় সংখ্যা আছে (5 বা 6), কিন্তু সেটা ভুল column-এ বসে আছে।
+matrix-টা যে software বানিয়েছে, সে solver-এর কথা ভেবে row সাজায়নি।}
+\only<2>{\textbf{2$\times$2-তে চোখে দেখেই swap করা যেত।} 4$\times$4-এ $4! = 24$টা ক্রম।\par\vspace{0.2cm}
+বাস্তব matrix-এ $n$ হাজার হাজার — $n!$ ক্রম একটা একটা করে দেখা অসম্ভব।\par\vspace{0.2cm}
+তাই প্রশ্নটাকে অন্যভাবে সাজাতে হবে।}
+\only<3>{\begin{block}{প্রশ্নটা নতুন করে}
+প্রতিটা row তার \emph{একটা} nonzero entry বেছে নেবে, যেটা diagonal-এ বসবে।\par
+শর্ত: দুইটা row একই column বাছতে পারবে না।
+\end{block}
+কেন? column $c$-এর entry বাছা মানে row-টা নতুন অবস্থান $c$-তে যাবে। দুইজন একই জায়গায় যেতে পারে না।}
+\only<4>{\textbf{দাবার নৌকা (rook) দিয়ে ভাবো:} 4টা নৌকা বসাতে হবে এমনভাবে যে
+কোনো দুইটা একই row বা column-এ নেই, আর প্রতিটা একটা nonzero ঘরে।\par\vspace{0.2cm}
+এর নাম \bn{assignment problem} (বা perfect matching)। এটা exact-ভাবে দ্রুত solve করা যায়।}
+\end{overlayarea}
+\end{columns}
+\end{frame}
+
+
+\begin{frame}{৪. Simulation: প্রতিটা row একটা column বাছে}
+\begin{columns}[c]
+\column{0.42\textwidth}\centering
+\only<1>{\begin{tikzpicture}[scale=1.18,every node/.style={transform shape}]
+\path[use as bounding box] (-1.3,-2.6) rectangle (3.3,0.9);
+\node[cell,zero] (f-0-0) at (0.000,0.000) {$0$};
+\node[cell,] (f-0-1) at (0.680,0.000) {$1$};
+\node[cell,] (f-0-2) at (1.360,0.000) {$5$};
+\node[cell,] (f-0-3) at (2.040,0.000) {$1$};
+\node[cell,] (f-1-0) at (0.000,-0.680) {$5$};
+\node[cell,diagc,] (f-1-1) at (0.680,-0.680) {$1$};
+\node[cell,] (f-1-2) at (1.360,-0.680) {$0$};
+\node[cell,] (f-1-3) at (2.040,-0.680) {$1$};
+\node[cell,] (f-2-0) at (0.000,-1.360) {$1$};
+\node[cell,] (f-2-1) at (0.680,-1.360) {$0$};
+\node[cell,diagc,] (f-2-2) at (1.360,-1.360) {$1$};
+\node[cell,] (f-2-3) at (2.040,-1.360) {$6$};
+\node[cell,] (f-3-0) at (0.000,-2.040) {$1$};
+\node[cell,] (f-3-1) at (0.680,-2.040) {$6$};
+\node[cell,] (f-3-2) at (1.360,-2.040) {$1$};
+\node[cell,zero] (f-3-3) at (2.040,-2.040) {$0$};
+\draw[thick] (-0.270,0.360) -- (-0.400,0.360) -- (-0.400,-2.400) -- (-0.270,-2.400);
+\draw[thick] (2.310,0.360) -- (2.440,0.360) -- (2.440,-2.400) -- (2.310,-2.400);
+\node[tag,tagA] at (-0.820,0.000) {r1};
+\node[tag,tagB] at (-0.820,-0.680) {r2};
+\node[tag,tagC] at (-0.820,-1.360) {r3};
+\node[tag,tagD] at (-0.820,-2.040) {r4};
+\node[colh] at (0.000,0.610) {c1};
+\node[colh] at (0.680,0.610) {c2};
+\node[colh] at (1.360,0.610) {c3};
+\node[colh] at (2.040,0.610) {c4};
+\end{tikzpicture}}%
+\only<2>{\begin{tikzpicture}[scale=1.18,every node/.style={transform shape}]
+\path[use as bounding box] (-1.3,-2.6) rectangle (3.3,0.9);
+\node[cell,zero] (f-0-0) at (0.000,0.000) {$0$};
+\node[cell,] (f-0-1) at (0.680,0.000) {$1$};
+\node[cell,pick] (f-0-2) at (1.360,0.000) {$5$};
+\node[cell,] (f-0-3) at (2.040,0.000) {$1$};
+\node[cell,] (f-1-0) at (0.000,-0.680) {$5$};
+\node[cell,diagc,] (f-1-1) at (0.680,-0.680) {$1$};
+\node[cell,bad] (f-1-2) at (1.360,-0.680) {$0$};
+\node[cell,] (f-1-3) at (2.040,-0.680) {$1$};
+\node[cell,] (f-2-0) at (0.000,-1.360) {$1$};
+\node[cell,] (f-2-1) at (0.680,-1.360) {$0$};
+\node[cell,diagc,bad] (f-2-2) at (1.360,-1.360) {$1$};
+\node[cell,] (f-2-3) at (2.040,-1.360) {$6$};
+\node[cell,] (f-3-0) at (0.000,-2.040) {$1$};
+\node[cell,] (f-3-1) at (0.680,-2.040) {$6$};
+\node[cell,bad] (f-3-2) at (1.360,-2.040) {$1$};
+\node[cell,zero] (f-3-3) at (2.040,-2.040) {$0$};
+\draw[thick] (-0.270,0.360) -- (-0.400,0.360) -- (-0.400,-2.400) -- (-0.270,-2.400);
+\draw[thick] (2.310,0.360) -- (2.440,0.360) -- (2.440,-2.400) -- (2.310,-2.400);
+\node[tag,tagA] at (-0.820,0.000) {r1};
+\node[tag,tagB] at (-0.820,-0.680) {r2};
+\node[tag,tagC] at (-0.820,-1.360) {r3};
+\node[tag,tagD] at (-0.820,-2.040) {r4};
+\node[colh] at (0.000,0.610) {c1};
+\node[colh] at (0.680,0.610) {c2};
+\node[colh] at (1.360,0.610) {c3};
+\node[colh] at (2.040,0.610) {c4};
+\end{tikzpicture}}%
+\only<3>{\begin{tikzpicture}[scale=1.18,every node/.style={transform shape}]
+\path[use as bounding box] (-1.3,-2.6) rectangle (3.3,0.9);
+\node[cell,diagc,bad] (f-0-0) at (0.000,0.000) {$0$};
+\node[cell,] (f-0-1) at (0.680,0.000) {$1$};
+\node[cell,pick] (f-0-2) at (1.360,0.000) {$5$};
+\node[cell,] (f-0-3) at (2.040,0.000) {$1$};
+\node[cell,pick] (f-1-0) at (0.000,-0.680) {$5$};
+\node[cell,diagc,] (f-1-1) at (0.680,-0.680) {$1$};
+\node[cell,bad] (f-1-2) at (1.360,-0.680) {$0$};
+\node[cell,] (f-1-3) at (2.040,-0.680) {$1$};
+\node[cell,bad] (f-2-0) at (0.000,-1.360) {$1$};
+\node[cell,] (f-2-1) at (0.680,-1.360) {$0$};
+\node[cell,diagc,bad] (f-2-2) at (1.360,-1.360) {$1$};
+\node[cell,] (f-2-3) at (2.040,-1.360) {$6$};
+\node[cell,bad] (f-3-0) at (0.000,-2.040) {$1$};
+\node[cell,] (f-3-1) at (0.680,-2.040) {$6$};
+\node[cell,bad] (f-3-2) at (1.360,-2.040) {$1$};
+\node[cell,zero] (f-3-3) at (2.040,-2.040) {$0$};
+\draw[thick] (-0.270,0.360) -- (-0.400,0.360) -- (-0.400,-2.400) -- (-0.270,-2.400);
+\draw[thick] (2.310,0.360) -- (2.440,0.360) -- (2.440,-2.400) -- (2.310,-2.400);
+\node[tag,tagA] at (-0.820,0.000) {r1};
+\node[tag,tagB] at (-0.820,-0.680) {r2};
+\node[tag,tagC] at (-0.820,-1.360) {r3};
+\node[tag,tagD] at (-0.820,-2.040) {r4};
+\node[colh] at (0.000,0.610) {c1};
+\node[colh] at (0.680,0.610) {c2};
+\node[colh] at (1.360,0.610) {c3};
+\node[colh] at (2.040,0.610) {c4};
+\end{tikzpicture}}%
+\only<4>{\begin{tikzpicture}[scale=1.18,every node/.style={transform shape}]
+\path[use as bounding box] (-1.3,-2.6) rectangle (3.3,0.9);
+\node[cell,diagc,bad] (f-0-0) at (0.000,0.000) {$0$};
+\node[cell,] (f-0-1) at (0.680,0.000) {$1$};
+\node[cell,pick] (f-0-2) at (1.360,0.000) {$5$};
+\node[cell,bad] (f-0-3) at (2.040,0.000) {$1$};
+\node[cell,pick] (f-1-0) at (0.000,-0.680) {$5$};
+\node[cell,diagc,] (f-1-1) at (0.680,-0.680) {$1$};
+\node[cell,bad] (f-1-2) at (1.360,-0.680) {$0$};
+\node[cell,bad] (f-1-3) at (2.040,-0.680) {$1$};
+\node[cell,bad] (f-2-0) at (0.000,-1.360) {$1$};
+\node[cell,] (f-2-1) at (0.680,-1.360) {$0$};
+\node[cell,diagc,bad] (f-2-2) at (1.360,-1.360) {$1$};
+\node[cell,pick] (f-2-3) at (2.040,-1.360) {$6$};
+\node[cell,bad] (f-3-0) at (0.000,-2.040) {$1$};
+\node[cell,] (f-3-1) at (0.680,-2.040) {$6$};
+\node[cell,bad] (f-3-2) at (1.360,-2.040) {$1$};
+\node[cell,diagc,bad] (f-3-3) at (2.040,-2.040) {$0$};
+\draw[thick] (-0.270,0.360) -- (-0.400,0.360) -- (-0.400,-2.400) -- (-0.270,-2.400);
+\draw[thick] (2.310,0.360) -- (2.440,0.360) -- (2.440,-2.400) -- (2.310,-2.400);
+\node[tag,tagA] at (-0.820,0.000) {r1};
+\node[tag,tagB] at (-0.820,-0.680) {r2};
+\node[tag,tagC] at (-0.820,-1.360) {r3};
+\node[tag,tagD] at (-0.820,-2.040) {r4};
+\node[colh] at (0.000,0.610) {c1};
+\node[colh] at (0.680,0.610) {c2};
+\node[colh] at (1.360,0.610) {c3};
+\node[colh] at (2.040,0.610) {c4};
+\end{tikzpicture}}%
+\only<5-6>{\begin{tikzpicture}[scale=1.18,every node/.style={transform shape}]
+\path[use as bounding box] (-1.3,-2.6) rectangle (3.3,0.9);
+\node[cell,diagc,bad] (f-0-0) at (0.000,0.000) {$0$};
+\node[cell,bad] (f-0-1) at (0.680,0.000) {$1$};
+\node[cell,pick] (f-0-2) at (1.360,0.000) {$5$};
+\node[cell,bad] (f-0-3) at (2.040,0.000) {$1$};
+\node[cell,pick] (f-1-0) at (0.000,-0.680) {$5$};
+\node[cell,diagc,bad] (f-1-1) at (0.680,-0.680) {$1$};
+\node[cell,bad] (f-1-2) at (1.360,-0.680) {$0$};
+\node[cell,bad] (f-1-3) at (2.040,-0.680) {$1$};
+\node[cell,bad] (f-2-0) at (0.000,-1.360) {$1$};
+\node[cell,bad] (f-2-1) at (0.680,-1.360) {$0$};
+\node[cell,diagc,bad] (f-2-2) at (1.360,-1.360) {$1$};
+\node[cell,pick] (f-2-3) at (2.040,-1.360) {$6$};
+\node[cell,bad] (f-3-0) at (0.000,-2.040) {$1$};
+\node[cell,pick] (f-3-1) at (0.680,-2.040) {$6$};
+\node[cell,bad] (f-3-2) at (1.360,-2.040) {$1$};
+\node[cell,diagc,bad] (f-3-3) at (2.040,-2.040) {$0$};
+\draw[thick] (-0.270,0.360) -- (-0.400,0.360) -- (-0.400,-2.400) -- (-0.270,-2.400);
+\draw[thick] (2.310,0.360) -- (2.440,0.360) -- (2.440,-2.400) -- (2.310,-2.400);
+\node[tag,tagA] at (-0.820,0.000) {r1};
+\node[tag,tagB] at (-0.820,-0.680) {r2};
+\node[tag,tagC] at (-0.820,-1.360) {r3};
+\node[tag,tagD] at (-0.820,-2.040) {r4};
+\node[colh] at (0.000,0.610) {c1};
+\node[colh] at (0.680,0.610) {c2};
+\node[colh] at (1.360,0.610) {c3};
+\node[colh] at (2.040,0.610) {c4};
+\end{tikzpicture}}%
+
+\column{0.56\textwidth}
+\begin{overlayarea}{\linewidth}{5cm}
+\only<1>{প্রতিটা row তার বড় entry-টা বাছবে। দেখি ধাপে ধাপে।}
+\only<2>{\colorbox{LSteal!15}{r1} বাছল column 3 (মান 5)। column 3 এখন দখল — ওই column-এর বাকি ঘর ধূসর।}
+\only<3>{\colorbox{LSgold!25}{r2} বাছল column 1 (মান 5)। column 1-ও দখল।}
+\only<4>{\colorbox{LSpurple!20}{r3} বাছল column 4 (মান 6)।}
+\only<5>{\colorbox{LSblue!20}{r4} বাছল column 2 (মান 6)। 4টা নৌকা, কেউ কারো সাথে সংঘর্ষে নেই \cmark}
+\only<6>{\textbf{নিয়ম:} row $r$ যদি column $c$ পায়, তাহলে row $r$ যাবে নতুন অবস্থান $c$-তে।\par\vspace{0.2cm}
+\renewcommand{\arraystretch}{1.25}\begin{tabular}{cccc}
+\toprule row & বাছা column & নতুন অবস্থান\\\midrule
+r1 & c3 & 3 নম্বর row\\ r2 & c1 & 1 নম্বর row\\ r3 & c4 & 4 নম্বর row\\ r4 & c2 & 2 নম্বর row\\\bottomrule
+\end{tabular}\par\vspace{0.2cm}
+code-এ এটাই \texttt{p[c] = r}। এখানে $p = [\,$r2, r4, r1, r3$\,]$।}
+
+\end{overlayarea}
+\end{columns}
+\end{frame}
+
+
+\begin{frame}{৪. একই জিনিস graph দিয়ে: bipartite matching}
+\begin{columns}[c]
+\column{0.5\textwidth}\centering
+\begin{tikzpicture}
+\node[tag,tagA,minimum width=9mm] (R0) at (0,0.00) {row 1};
+\node[tag,fill=LSgray,minimum width=9mm] (C0) at (4,0.00) {col 1};
+\node[tag,tagB,minimum width=9mm] (R1) at (0,-0.85) {row 2};
+\node[tag,fill=LSgray,minimum width=9mm] (C1) at (4,-0.85) {col 2};
+\node[tag,tagC,minimum width=9mm] (R2) at (0,-1.70) {row 3};
+\node[tag,fill=LSgray,minimum width=9mm] (C2) at (4,-1.70) {col 3};
+\node[tag,tagD,minimum width=9mm] (R3) at (0,-2.55) {row 4};
+\node[tag,fill=LSgray,minimum width=9mm] (C3) at (4,-2.55) {col 4};
+\only<2->{\draw[LSgray!50,thick] (R0) -- node[pos=0.8,fill=LSbg,inner sep=1pt,font=\scriptsize,text=LSgray]{1} (C1);
+\draw[LSgray!50,thick] (R0) -- node[pos=0.8,fill=LSbg,inner sep=1pt,font=\scriptsize,text=LSgray]{5} (C2);
+\draw[LSgray!50,thick] (R0) -- node[pos=0.8,fill=LSbg,inner sep=1pt,font=\scriptsize,text=LSgray]{1} (C3);
+\draw[LSgray!50,thick] (R1) -- node[pos=0.8,fill=LSbg,inner sep=1pt,font=\scriptsize,text=LSgray]{5} (C0);
+\draw[LSgray!50,thick] (R1) -- node[pos=0.8,fill=LSbg,inner sep=1pt,font=\scriptsize,text=LSgray]{1} (C1);
+\draw[LSgray!50,thick] (R1) -- node[pos=0.8,fill=LSbg,inner sep=1pt,font=\scriptsize,text=LSgray]{1} (C3);
+\draw[LSgray!50,thick] (R2) -- node[pos=0.8,fill=LSbg,inner sep=1pt,font=\scriptsize,text=LSgray]{1} (C0);
+\draw[LSgray!50,thick] (R2) -- node[pos=0.8,fill=LSbg,inner sep=1pt,font=\scriptsize,text=LSgray]{1} (C2);
+\draw[LSgray!50,thick] (R2) -- node[pos=0.8,fill=LSbg,inner sep=1pt,font=\scriptsize,text=LSgray]{6} (C3);
+\draw[LSgray!50,thick] (R3) -- node[pos=0.8,fill=LSbg,inner sep=1pt,font=\scriptsize,text=LSgray]{1} (C0);
+\draw[LSgray!50,thick] (R3) -- node[pos=0.8,fill=LSbg,inner sep=1pt,font=\scriptsize,text=LSgray]{6} (C1);
+\draw[LSgray!50,thick] (R3) -- node[pos=0.8,fill=LSbg,inner sep=1pt,font=\scriptsize,text=LSgray]{1} (C2);}
+\only<3>{\draw[LSred,thick,dashed] (R0) -- (C0); \draw[LSred,thick,dashed] (R3) -- (C3); \node[LSred,font=\scriptsize] at (2,0.35) {$a_{11}=0$: কোনো রেখা নেই};}
+\only<4->{\draw[LSteal,line width=2.4pt] (R0) -- (C2);
+\draw[LSteal,line width=2.4pt] (R1) -- (C0);
+\draw[LSteal,line width=2.4pt] (R2) -- (C3);
+\draw[LSteal,line width=2.4pt] (R3) -- (C1);}
+\end{tikzpicture}
+\column{0.48\textwidth}
+\begin{overlayarea}{\linewidth}{5cm}
+\only<1>{বামে row, ডানে column। একটা row একটা column-এর সাথে জোড়া বাঁধবে।}
+\only<2>{\textbf{রেখা} আঁকা হয় শুধু যেখানে $a_{ij} \neq 0$ (রেখার গায়ে মানটা লেখা)। শূন্য entry মানে কোনো রেখা নেই।}
+\only<3>{এজন্যই আসল ক্রমে row 1 আর column 1-এর মধ্যে কোনো রেখা নেই — diagonal-এ বসানোর মতো কিছু নেই।}
+\only<4>{\textbf{Perfect matching:} প্রতিটা row ঠিক একটা column পেল, কোনো column দুইবার না (মোটা নীল রেখা)।\par\vspace{0.2cm}
+perfect matching থাকলেই একটা nonzero diagonal সম্ভব।}
+\only<5>{\begin{alertblock}{যদি perfect matching না থাকে?}
+তাহলে কোনো row permutation দিয়েই diagonal ভরানো যাবে না। একে বলে \textbf{structurally singular} (corpus-এ 19টা)। তখন সমস্যাটা matrix-এর নিজের।
+\end{alertblock}}
+\end{overlayarea}
+\end{columns}
+\end{frame}
+
+
+\begin{frame}{৪. Simulation: row-গুলো আসলে নড়ছে (তিনটা swap)}
+\begin{columns}[c]
+\column{0.5\textwidth}\centering
+\only<1>{\begin{tikzpicture}[scale=1.08,every node/.style={transform shape}]
+\path[use as bounding box] (-1.3,-2.6) rectangle (4.6,0.6);
+\node[cell,zero] (g-0-0) at (0.000,0.000) {$0$};
+\node[cell,] (g-0-1) at (0.680,0.000) {$1$};
+\node[cell,] (g-0-2) at (1.360,0.000) {$5$};
+\node[cell,] (g-0-3) at (2.040,0.000) {$1$};
+\node[cell,] (g-1-0) at (0.000,-0.680) {$5$};
+\node[cell,diagc,] (g-1-1) at (0.680,-0.680) {$1$};
+\node[cell,] (g-1-2) at (1.360,-0.680) {$0$};
+\node[cell,] (g-1-3) at (2.040,-0.680) {$1$};
+\node[cell,] (g-2-0) at (0.000,-1.360) {$1$};
+\node[cell,] (g-2-1) at (0.680,-1.360) {$0$};
+\node[cell,diagc,] (g-2-2) at (1.360,-1.360) {$1$};
+\node[cell,] (g-2-3) at (2.040,-1.360) {$6$};
+\node[cell,] (g-3-0) at (0.000,-2.040) {$1$};
+\node[cell,] (g-3-1) at (0.680,-2.040) {$6$};
+\node[cell,] (g-3-2) at (1.360,-2.040) {$1$};
+\node[cell,zero] (g-3-3) at (2.040,-2.040) {$0$};
+\node[cell,] (g-0-b) at (2.960,0.000) {$7$};
+\node[cell,] (g-1-b) at (2.960,-0.680) {$7$};
+\node[cell,] (g-2-b) at (2.960,-1.360) {$8$};
+\node[cell,] (g-3-b) at (2.960,-2.040) {$8$};
+\draw[LSgray,thick,densely dotted] (2.530,0.360) -- (2.530,-2.400);
+\draw[thick] (-0.270,0.360) -- (-0.400,0.360) -- (-0.400,-2.400) -- (-0.270,-2.400);
+\draw[thick] (3.230,0.360) -- (3.360,0.360) -- (3.360,-2.400) -- (3.230,-2.400);
+\node[tag,tagA] at (-0.820,0.000) {r1};
+\node[tag,tagB] at (-0.820,-0.680) {r2};
+\node[tag,tagC] at (-0.820,-1.360) {r3};
+\node[tag,tagD] at (-0.820,-2.040) {r4};
+\end{tikzpicture}}%
+\only<2>{\begin{tikzpicture}[scale=1.08,every node/.style={transform shape}]
+\path[use as bounding box] (-1.3,-2.6) rectangle (4.6,0.6);
+\node[cell,zero] (g-0-0) at (0.000,0.000) {$0$};
+\node[cell,hl] (g-0-1) at (0.680,0.000) {$1$};
+\node[cell,hl] (g-0-2) at (1.360,0.000) {$5$};
+\node[cell,hl] (g-0-3) at (2.040,0.000) {$1$};
+\node[cell,hl] (g-1-0) at (0.000,-0.680) {$5$};
+\node[cell,diagc,] (g-1-1) at (0.680,-0.680) {$1$};
+\node[cell,hl] (g-1-2) at (1.360,-0.680) {$0$};
+\node[cell,hl] (g-1-3) at (2.040,-0.680) {$1$};
+\node[cell,] (g-2-0) at (0.000,-1.360) {$1$};
+\node[cell,] (g-2-1) at (0.680,-1.360) {$0$};
+\node[cell,diagc,] (g-2-2) at (1.360,-1.360) {$1$};
+\node[cell,] (g-2-3) at (2.040,-1.360) {$6$};
+\node[cell,] (g-3-0) at (0.000,-2.040) {$1$};
+\node[cell,] (g-3-1) at (0.680,-2.040) {$6$};
+\node[cell,] (g-3-2) at (1.360,-2.040) {$1$};
+\node[cell,zero] (g-3-3) at (2.040,-2.040) {$0$};
+\node[cell,] (g-0-b) at (2.960,0.000) {$7$};
+\node[cell,] (g-1-b) at (2.960,-0.680) {$7$};
+\node[cell,] (g-2-b) at (2.960,-1.360) {$8$};
+\node[cell,] (g-3-b) at (2.960,-2.040) {$8$};
+\draw[LSgray,thick,densely dotted] (2.530,0.360) -- (2.530,-2.400);
+\draw[thick] (-0.270,0.360) -- (-0.400,0.360) -- (-0.400,-2.400) -- (-0.270,-2.400);
+\draw[thick] (3.230,0.360) -- (3.360,0.360) -- (3.360,-2.400) -- (3.230,-2.400);
+\node[tag,tagA] at (-0.820,0.000) {r1};
+\node[tag,tagB] at (-0.820,-0.680) {r2};
+\node[tag,tagC] at (-0.820,-1.360) {r3};
+\node[tag,tagD] at (-0.820,-2.040) {r4};
+\draw[-{Stealth[length=2.2mm]},LSred,very thick] (3.610,0.000) to[bend left=55] (3.610,-0.680);
+\draw[-{Stealth[length=2.2mm]},LSred,very thick] (3.660,-0.680) to[bend left=55] (3.660,0.000);
+\end{tikzpicture}}%
+\only<3>{\begin{tikzpicture}[scale=1.08,every node/.style={transform shape}]
+\path[use as bounding box] (-1.3,-2.6) rectangle (4.6,0.6);
+\node[cell,diagc,] (g-0-0) at (0.000,0.000) {$5$};
+\node[cell,] (g-0-1) at (0.680,0.000) {$1$};
+\node[cell,] (g-0-2) at (1.360,0.000) {$0$};
+\node[cell,] (g-0-3) at (2.040,0.000) {$1$};
+\node[cell,] (g-1-0) at (0.000,-0.680) {$0$};
+\node[cell,diagc,] (g-1-1) at (0.680,-0.680) {$1$};
+\node[cell,] (g-1-2) at (1.360,-0.680) {$5$};
+\node[cell,] (g-1-3) at (2.040,-0.680) {$1$};
+\node[cell,] (g-2-0) at (0.000,-1.360) {$1$};
+\node[cell,] (g-2-1) at (0.680,-1.360) {$0$};
+\node[cell,diagc,] (g-2-2) at (1.360,-1.360) {$1$};
+\node[cell,] (g-2-3) at (2.040,-1.360) {$6$};
+\node[cell,] (g-3-0) at (0.000,-2.040) {$1$};
+\node[cell,] (g-3-1) at (0.680,-2.040) {$6$};
+\node[cell,] (g-3-2) at (1.360,-2.040) {$1$};
+\node[cell,zero] (g-3-3) at (2.040,-2.040) {$0$};
+\node[cell,] (g-0-b) at (2.960,0.000) {$7$};
+\node[cell,] (g-1-b) at (2.960,-0.680) {$7$};
+\node[cell,] (g-2-b) at (2.960,-1.360) {$8$};
+\node[cell,] (g-3-b) at (2.960,-2.040) {$8$};
+\draw[LSgray,thick,densely dotted] (2.530,0.360) -- (2.530,-2.400);
+\draw[thick] (-0.270,0.360) -- (-0.400,0.360) -- (-0.400,-2.400) -- (-0.270,-2.400);
+\draw[thick] (3.230,0.360) -- (3.360,0.360) -- (3.360,-2.400) -- (3.230,-2.400);
+\node[tag,tagB] at (-0.820,0.000) {r2};
+\node[tag,tagA] at (-0.820,-0.680) {r1};
+\node[tag,tagC] at (-0.820,-1.360) {r3};
+\node[tag,tagD] at (-0.820,-2.040) {r4};
+\end{tikzpicture}}%
+\only<4>{\begin{tikzpicture}[scale=1.08,every node/.style={transform shape}]
+\path[use as bounding box] (-1.3,-2.6) rectangle (4.6,0.6);
+\node[cell,diagc,] (g-0-0) at (0.000,0.000) {$5$};
+\node[cell,] (g-0-1) at (0.680,0.000) {$1$};
+\node[cell,] (g-0-2) at (1.360,0.000) {$0$};
+\node[cell,] (g-0-3) at (2.040,0.000) {$1$};
+\node[cell,hl] (g-1-0) at (0.000,-0.680) {$0$};
+\node[cell,diagc,] (g-1-1) at (0.680,-0.680) {$1$};
+\node[cell,hl] (g-1-2) at (1.360,-0.680) {$5$};
+\node[cell,hl] (g-1-3) at (2.040,-0.680) {$1$};
+\node[cell,] (g-2-0) at (0.000,-1.360) {$1$};
+\node[cell,] (g-2-1) at (0.680,-1.360) {$0$};
+\node[cell,diagc,] (g-2-2) at (1.360,-1.360) {$1$};
+\node[cell,] (g-2-3) at (2.040,-1.360) {$6$};
+\node[cell,hl] (g-3-0) at (0.000,-2.040) {$1$};
+\node[cell,hl] (g-3-1) at (0.680,-2.040) {$6$};
+\node[cell,hl] (g-3-2) at (1.360,-2.040) {$1$};
+\node[cell,zero] (g-3-3) at (2.040,-2.040) {$0$};
+\node[cell,] (g-0-b) at (2.960,0.000) {$7$};
+\node[cell,] (g-1-b) at (2.960,-0.680) {$7$};
+\node[cell,] (g-2-b) at (2.960,-1.360) {$8$};
+\node[cell,] (g-3-b) at (2.960,-2.040) {$8$};
+\draw[LSgray,thick,densely dotted] (2.530,0.360) -- (2.530,-2.400);
+\draw[thick] (-0.270,0.360) -- (-0.400,0.360) -- (-0.400,-2.400) -- (-0.270,-2.400);
+\draw[thick] (3.230,0.360) -- (3.360,0.360) -- (3.360,-2.400) -- (3.230,-2.400);
+\node[tag,tagB] at (-0.820,0.000) {r2};
+\node[tag,tagA] at (-0.820,-0.680) {r1};
+\node[tag,tagC] at (-0.820,-1.360) {r3};
+\node[tag,tagD] at (-0.820,-2.040) {r4};
+\draw[-{Stealth[length=2.2mm]},LSred,very thick] (3.610,-0.680) to[bend left=55] (3.610,-2.040);
+\draw[-{Stealth[length=2.2mm]},LSred,very thick] (3.660,-2.040) to[bend left=55] (3.660,-0.680);
+\end{tikzpicture}}%
+\only<5>{\begin{tikzpicture}[scale=1.08,every node/.style={transform shape}]
+\path[use as bounding box] (-1.3,-2.6) rectangle (4.6,0.6);
+\node[cell,diagc,] (g-0-0) at (0.000,0.000) {$5$};
+\node[cell,] (g-0-1) at (0.680,0.000) {$1$};
+\node[cell,] (g-0-2) at (1.360,0.000) {$0$};
+\node[cell,] (g-0-3) at (2.040,0.000) {$1$};
+\node[cell,] (g-1-0) at (0.000,-0.680) {$1$};
+\node[cell,diagc,] (g-1-1) at (0.680,-0.680) {$6$};
+\node[cell,] (g-1-2) at (1.360,-0.680) {$1$};
+\node[cell,] (g-1-3) at (2.040,-0.680) {$0$};
+\node[cell,] (g-2-0) at (0.000,-1.360) {$1$};
+\node[cell,] (g-2-1) at (0.680,-1.360) {$0$};
+\node[cell,diagc,] (g-2-2) at (1.360,-1.360) {$1$};
+\node[cell,] (g-2-3) at (2.040,-1.360) {$6$};
+\node[cell,] (g-3-0) at (0.000,-2.040) {$0$};
+\node[cell,] (g-3-1) at (0.680,-2.040) {$1$};
+\node[cell,] (g-3-2) at (1.360,-2.040) {$5$};
+\node[cell,diagc,] (g-3-3) at (2.040,-2.040) {$1$};
+\node[cell,] (g-0-b) at (2.960,0.000) {$7$};
+\node[cell,] (g-1-b) at (2.960,-0.680) {$8$};
+\node[cell,] (g-2-b) at (2.960,-1.360) {$8$};
+\node[cell,] (g-3-b) at (2.960,-2.040) {$7$};
+\draw[LSgray,thick,densely dotted] (2.530,0.360) -- (2.530,-2.400);
+\draw[thick] (-0.270,0.360) -- (-0.400,0.360) -- (-0.400,-2.400) -- (-0.270,-2.400);
+\draw[thick] (3.230,0.360) -- (3.360,0.360) -- (3.360,-2.400) -- (3.230,-2.400);
+\node[tag,tagB] at (-0.820,0.000) {r2};
+\node[tag,tagD] at (-0.820,-0.680) {r4};
+\node[tag,tagC] at (-0.820,-1.360) {r3};
+\node[tag,tagA] at (-0.820,-2.040) {r1};
+\end{tikzpicture}}%
+\only<6>{\begin{tikzpicture}[scale=1.08,every node/.style={transform shape}]
+\path[use as bounding box] (-1.3,-2.6) rectangle (4.6,0.6);
+\node[cell,diagc,] (g-0-0) at (0.000,0.000) {$5$};
+\node[cell,] (g-0-1) at (0.680,0.000) {$1$};
+\node[cell,] (g-0-2) at (1.360,0.000) {$0$};
+\node[cell,] (g-0-3) at (2.040,0.000) {$1$};
+\node[cell,] (g-1-0) at (0.000,-0.680) {$1$};
+\node[cell,diagc,] (g-1-1) at (0.680,-0.680) {$6$};
+\node[cell,] (g-1-2) at (1.360,-0.680) {$1$};
+\node[cell,] (g-1-3) at (2.040,-0.680) {$0$};
+\node[cell,hl] (g-2-0) at (0.000,-1.360) {$1$};
+\node[cell,hl] (g-2-1) at (0.680,-1.360) {$0$};
+\node[cell,diagc,] (g-2-2) at (1.360,-1.360) {$1$};
+\node[cell,hl] (g-2-3) at (2.040,-1.360) {$6$};
+\node[cell,hl] (g-3-0) at (0.000,-2.040) {$0$};
+\node[cell,hl] (g-3-1) at (0.680,-2.040) {$1$};
+\node[cell,hl] (g-3-2) at (1.360,-2.040) {$5$};
+\node[cell,diagc,] (g-3-3) at (2.040,-2.040) {$1$};
+\node[cell,] (g-0-b) at (2.960,0.000) {$7$};
+\node[cell,] (g-1-b) at (2.960,-0.680) {$8$};
+\node[cell,] (g-2-b) at (2.960,-1.360) {$8$};
+\node[cell,] (g-3-b) at (2.960,-2.040) {$7$};
+\draw[LSgray,thick,densely dotted] (2.530,0.360) -- (2.530,-2.400);
+\draw[thick] (-0.270,0.360) -- (-0.400,0.360) -- (-0.400,-2.400) -- (-0.270,-2.400);
+\draw[thick] (3.230,0.360) -- (3.360,0.360) -- (3.360,-2.400) -- (3.230,-2.400);
+\node[tag,tagB] at (-0.820,0.000) {r2};
+\node[tag,tagD] at (-0.820,-0.680) {r4};
+\node[tag,tagC] at (-0.820,-1.360) {r3};
+\node[tag,tagA] at (-0.820,-2.040) {r1};
+\draw[-{Stealth[length=2.2mm]},LSred,very thick] (3.610,-1.360) to[bend left=55] (3.610,-2.040);
+\draw[-{Stealth[length=2.2mm]},LSred,very thick] (3.660,-2.040) to[bend left=55] (3.660,-1.360);
+\end{tikzpicture}}%
+\only<7>{\begin{tikzpicture}[scale=1.08,every node/.style={transform shape}]
+\path[use as bounding box] (-1.3,-2.6) rectangle (4.6,0.6);
+\node[cell,dg] (g-0-0) at (0.000,0.000) {$5$};
+\node[cell,] (g-0-1) at (0.680,0.000) {$1$};
+\node[cell,] (g-0-2) at (1.360,0.000) {$0$};
+\node[cell,] (g-0-3) at (2.040,0.000) {$1$};
+\node[cell,] (g-1-0) at (0.000,-0.680) {$1$};
+\node[cell,dg] (g-1-1) at (0.680,-0.680) {$6$};
+\node[cell,] (g-1-2) at (1.360,-0.680) {$1$};
+\node[cell,] (g-1-3) at (2.040,-0.680) {$0$};
+\node[cell,] (g-2-0) at (0.000,-1.360) {$0$};
+\node[cell,] (g-2-1) at (0.680,-1.360) {$1$};
+\node[cell,dg] (g-2-2) at (1.360,-1.360) {$5$};
+\node[cell,] (g-2-3) at (2.040,-1.360) {$1$};
+\node[cell,] (g-3-0) at (0.000,-2.040) {$1$};
+\node[cell,] (g-3-1) at (0.680,-2.040) {$0$};
+\node[cell,] (g-3-2) at (1.360,-2.040) {$1$};
+\node[cell,dg] (g-3-3) at (2.040,-2.040) {$6$};
+\node[cell,] (g-0-b) at (2.960,0.000) {$7$};
+\node[cell,] (g-1-b) at (2.960,-0.680) {$8$};
+\node[cell,] (g-2-b) at (2.960,-1.360) {$7$};
+\node[cell,] (g-3-b) at (2.960,-2.040) {$8$};
+\draw[LSgray,thick,densely dotted] (2.530,0.360) -- (2.530,-2.400);
+\draw[thick] (-0.270,0.360) -- (-0.400,0.360) -- (-0.400,-2.400) -- (-0.270,-2.400);
+\draw[thick] (3.230,0.360) -- (3.360,0.360) -- (3.360,-2.400) -- (3.230,-2.400);
+\node[tag,tagB] at (-0.820,0.000) {r2};
+\node[tag,tagD] at (-0.820,-0.680) {r4};
+\node[tag,tagA] at (-0.820,-1.360) {r1};
+\node[tag,tagC] at (-0.820,-2.040) {r3};
+\end{tikzpicture}}%
+
+\column{0.48\textwidth}
+\begin{overlayarea}{\linewidth}{5cm}
+\only<1>{আগের পাতার assignment থেকে পাওয়া নতুন ক্রম হলো r2, r4, r1, r3।
+যেকোনো permutation-কে কয়েকটা swap-এ ভাঙা যায়। এখানে লাগবে 3টা।}
+\only<2>{শুরু: r1, r2, r3, r4। লক্ষ্য $p = [$r2, r4, r1, r3$]$। প্রথম swap: অবস্থান 1 $\leftrightarrow$ 2।}
+\only<3>{এখন ক্রম r2, r1, r3, r4। প্রথম row-এ এসেছে 5 \cmark}
+\only<4>{দ্বিতীয় swap: অবস্থান 2 $\leftrightarrow$ 4।}
+\only<5>{এখন ক্রম r2, r4, r3, r1। দ্বিতীয় row-এ এসেছে 6 \cmark}
+\only<6>{তৃতীয় swap: অবস্থান 3 $\leftrightarrow$ 4।}
+\only<7>{শেষ ক্রম r2, r4, r1, r3। diagonal $5, 6, 5, 6$ — সব nonzero \cmark\; $b$-ও সাথে সাথে সরেছে।}
+\end{overlayarea}
+\end{columns}
+\end{frame}
+
+
+\begin{frame}{৪. ফলাফল: যেটা চালানোই যেত না, সেটা 11 ধাপে converge}
+\begin{columns}[T]
+\column{0.44\textwidth}
+\textbf{আগে} (আসল ক্রম):\par
+Gauss-Seidel বলে: \texttt{needs a nonzero diagonal (2 zero entries)} \xmark\par\vspace{0.3cm}
+\uncover<2->{\textbf{পরে} (নতুন ক্রম):\par
+প্রতিটা row-এর ratio = (বাকিদের যোগফল) ÷ diagonal:\par
+$\frac{2}{5}=0.4,\;\; \frac{2}{6}=0.33,\;\; \frac{2}{5}=0.4,\;\; \frac{2}{6}=0.33$\par
+সবচেয়ে খারাপ ratio \textbf{0.4 < 1} (কেন এটা জরুরি, একটু পরে বলছি)।}
+\column{0.54\textwidth}
+\uncover<3->{\textbf{Gauss-Seidel, নতুন ক্রমে} (ভুল = $\|Ax-b\|/\|b\|$):\par\vspace{0.1cm}
+\renewcommand{\arraystretch}{1.12}\small
+\begin{tabular}{rl}
+\toprule ধাপ & ভুল\\\midrule
+\uncover<3->{1} & \uncover<3->{$1.66\times10^{-1}$}\\
+\uncover<4->{2} & \uncover<4->{$1.22\times10^{-2}$}\\
+\uncover<5->{3} & \uncover<5->{$2.39\times10^{-3}$}\\
+\uncover<6->{4} & \uncover<6->{$4.16\times10^{-4}$}\\
+\uncover<7->{5} & \uncover<7->{$5.39\times10^{-5}$}\\
+\uncover<8->{$\vdots$} & \uncover<8->{প্রতি ধাপে মোটামুটি 6 গুণ কমছে}\\
+\uncover<8->{11} & \uncover<8->{$< 10^{-8}$ \;\cmark}\\
+\bottomrule
+\end{tabular}}
+\end{columns}
+\vspace{0.2cm}
+\uncover<8->{\centering\small\color{LSgray} উত্তর $x = (1,1,1,1)$ — আসল সিস্টেমের উত্তরও ঠিক এটাই (numpy দিয়ে যাচাই করা)।\par}
+\end{frame}
+
+
+\begin{frame}{৫. নতুন উদাহরণ: বৈধ assignment একটার বেশি হলে?}
+\begin{columns}[c]
+\column{0.55\textwidth}\centering
+\begin{tikzpicture}
+\path[use as bounding box] (-0.5,-4.5) rectangle (6.9,0.6);
+\only<2->{\node[cell,font=\footnotesize,zero] (v0-0-0) at (0.000,0.000) {$0$};
+\node[cell,font=\footnotesize,] (v0-0-1) at (0.520,0.000) {$3$};
+\node[cell,font=\footnotesize,] (v0-0-2) at (1.040,0.000) {$2$};
+\node[cell,font=\footnotesize,] (v0-1-0) at (0.000,-0.520) {$7$};
+\node[cell,font=\footnotesize,pick] (v0-1-1) at (0.520,-0.520) {$4$};
+\node[cell,font=\footnotesize,] (v0-1-2) at (1.040,-0.520) {$5$};
+\node[cell,font=\footnotesize,] (v0-2-0) at (0.000,-1.040) {$6$};
+\node[cell,font=\footnotesize,] (v0-2-1) at (0.520,-1.040) {$0$};
+\node[cell,font=\footnotesize,pick] (v0-2-2) at (1.040,-1.040) {$4$};
+\draw[thick] (-0.190,0.280) -- (-0.320,0.280) -- (-0.320,-1.320) -- (-0.190,-1.320);
+\draw[thick] (1.230,0.280) -- (1.360,0.280) -- (1.360,-1.320) -- (1.230,-1.320);}\only<2->{\node[font=\scriptsize,text=LSred] at (0.52,-1.45) {diagonal-এ শূন্য};\draw[LSred,thick] (-0.32,0.28) -- (1.36,-1.32);}
+\only<3->{\node[cell,font=\footnotesize,zero] (v1-0-0) at (2.550,0.000) {$0$};
+\node[cell,font=\footnotesize,] (v1-0-1) at (3.070,0.000) {$3$};
+\node[cell,font=\footnotesize,] (v1-0-2) at (3.590,0.000) {$2$};
+\node[cell,font=\footnotesize,] (v1-1-0) at (2.550,-0.520) {$7$};
+\node[cell,font=\footnotesize,] (v1-1-1) at (3.070,-0.520) {$4$};
+\node[cell,font=\footnotesize,pick] (v1-1-2) at (3.590,-0.520) {$5$};
+\node[cell,font=\footnotesize,] (v1-2-0) at (2.550,-1.040) {$6$};
+\node[cell,font=\footnotesize,zero] (v1-2-1) at (3.070,-1.040) {$0$};
+\node[cell,font=\footnotesize,] (v1-2-2) at (3.590,-1.040) {$4$};
+\draw[thick] (2.360,0.280) -- (2.230,0.280) -- (2.230,-1.320) -- (2.360,-1.320);
+\draw[thick] (3.780,0.280) -- (3.910,0.280) -- (3.910,-1.320) -- (3.780,-1.320);}\only<3->{\node[font=\scriptsize,text=LSred] at (3.07,-1.45) {diagonal-এ শূন্য};\draw[LSred,thick] (2.23,0.28) -- (3.91,-1.32);}
+\only<4->{\node[cell,font=\footnotesize,] (v2-0-0) at (5.100,0.000) {$0$};
+\node[cell,font=\footnotesize,pick] (v2-0-1) at (5.620,0.000) {$3$};
+\node[cell,font=\footnotesize,] (v2-0-2) at (6.140,0.000) {$2$};
+\node[cell,font=\footnotesize,pick] (v2-1-0) at (5.100,-0.520) {$7$};
+\node[cell,font=\footnotesize,] (v2-1-1) at (5.620,-0.520) {$4$};
+\node[cell,font=\footnotesize,] (v2-1-2) at (6.140,-0.520) {$5$};
+\node[cell,font=\footnotesize,] (v2-2-0) at (5.100,-1.040) {$6$};
+\node[cell,font=\footnotesize,] (v2-2-1) at (5.620,-1.040) {$0$};
+\node[cell,font=\footnotesize,pick] (v2-2-2) at (6.140,-1.040) {$4$};
+\draw[thick] (4.910,0.280) -- (4.780,0.280) -- (4.780,-1.320) -- (4.910,-1.320);
+\draw[thick] (6.330,0.280) -- (6.460,0.280) -- (6.460,-1.320) -- (6.330,-1.320);}\only<4->{\node[font=\scriptsize] at (5.62,-1.45) {বৈধ: অপশন ক};}
+\only<5->{\node[cell,font=\footnotesize,] (v3-0-0) at (0.000,-2.750) {$0$};
+\node[cell,font=\footnotesize,pick] (v3-0-1) at (0.520,-2.750) {$3$};
+\node[cell,font=\footnotesize,] (v3-0-2) at (1.040,-2.750) {$2$};
+\node[cell,font=\footnotesize,] (v3-1-0) at (0.000,-3.270) {$7$};
+\node[cell,font=\footnotesize,] (v3-1-1) at (0.520,-3.270) {$4$};
+\node[cell,font=\footnotesize,pick] (v3-1-2) at (1.040,-3.270) {$5$};
+\node[cell,font=\footnotesize,pick] (v3-2-0) at (0.000,-3.790) {$6$};
+\node[cell,font=\footnotesize,] (v3-2-1) at (0.520,-3.790) {$0$};
+\node[cell,font=\footnotesize,] (v3-2-2) at (1.040,-3.790) {$4$};
+\draw[thick] (-0.190,-2.470) -- (-0.320,-2.470) -- (-0.320,-4.070) -- (-0.190,-4.070);
+\draw[thick] (1.230,-2.470) -- (1.360,-2.470) -- (1.360,-4.070) -- (1.230,-4.070);}\only<5->{\node[font=\scriptsize] at (0.52,-4.20) {বৈধ: অপশন খ};}
+\only<6->{\node[cell,font=\footnotesize,] (v4-0-0) at (2.550,-2.750) {$0$};
+\node[cell,font=\footnotesize,] (v4-0-1) at (3.070,-2.750) {$3$};
+\node[cell,font=\footnotesize,pick] (v4-0-2) at (3.590,-2.750) {$2$};
+\node[cell,font=\footnotesize,pick] (v4-1-0) at (2.550,-3.270) {$7$};
+\node[cell,font=\footnotesize,] (v4-1-1) at (3.070,-3.270) {$4$};
+\node[cell,font=\footnotesize,] (v4-1-2) at (3.590,-3.270) {$5$};
+\node[cell,font=\footnotesize,] (v4-2-0) at (2.550,-3.790) {$6$};
+\node[cell,font=\footnotesize,zero] (v4-2-1) at (3.070,-3.790) {$0$};
+\node[cell,font=\footnotesize,] (v4-2-2) at (3.590,-3.790) {$4$};
+\draw[thick] (2.360,-2.470) -- (2.230,-2.470) -- (2.230,-4.070) -- (2.360,-4.070);
+\draw[thick] (3.780,-2.470) -- (3.910,-2.470) -- (3.910,-4.070) -- (3.780,-4.070);}\only<6->{\node[font=\scriptsize,text=LSred] at (3.07,-4.20) {diagonal-এ শূন্য};\draw[LSred,thick] (2.23,-2.47) -- (3.91,-4.07);}
+\only<7->{\node[cell,font=\footnotesize,] (v5-0-0) at (5.100,-2.750) {$0$};
+\node[cell,font=\footnotesize,] (v5-0-1) at (5.620,-2.750) {$3$};
+\node[cell,font=\footnotesize,pick] (v5-0-2) at (6.140,-2.750) {$2$};
+\node[cell,font=\footnotesize,] (v5-1-0) at (5.100,-3.270) {$7$};
+\node[cell,font=\footnotesize,pick] (v5-1-1) at (5.620,-3.270) {$4$};
+\node[cell,font=\footnotesize,] (v5-1-2) at (6.140,-3.270) {$5$};
+\node[cell,font=\footnotesize,pick] (v5-2-0) at (5.100,-3.790) {$6$};
+\node[cell,font=\footnotesize,] (v5-2-1) at (5.620,-3.790) {$0$};
+\node[cell,font=\footnotesize,] (v5-2-2) at (6.140,-3.790) {$4$};
+\draw[thick] (4.910,-2.470) -- (4.780,-2.470) -- (4.780,-4.070) -- (4.910,-4.070);
+\draw[thick] (6.330,-2.470) -- (6.460,-2.470) -- (6.460,-4.070) -- (6.330,-4.070);}\only<7->{\node[font=\scriptsize] at (5.62,-4.20) {বৈধ: অপশন গ};}
+\end{tikzpicture}
+\column{0.43\textwidth}
+\[ A = \begin{pmatrix} 0 & 3 & 2\\ 7 & 4 & 5\\ 6 & 0 & 4\end{pmatrix} \]
+\begin{overlayarea}{\linewidth}{3.6cm}
+\only<1>{$a_{11} = 0$ \xmark\; এবার 3$\times$3-এর সব $3! = 6$টা assignment একে একে দেখি। প্রতিটা row একটা ঘর বাছে (বৃত্ত)।}
+\only<2-7>{বৃত্ত দেওয়া ঘরগুলো নতুন diagonal হবে। লাল দাগ মানে কোনো বাছা ঘর শূন্য — চলবে না।}
+\only<8>{\textbf{তিনটা বৈধ অপশন:} ক, খ, গ। তিনটাতেই diagonal-এ কোনো শূন্য নেই।\par\vspace{0.15cm}
+\bn{প্রশ্ন: কোনটা নেব?} "শূন্য না থাকা" শর্ত তিনটাই মানে। বাছাই করতে একটা \textbf{objective} লাগবে।}
+\end{overlayarea}
+\end{columns}
+\end{frame}
+
+
+\begin{frame}{৬. Existing পদ্ধতি: MC64 (Duff \& Koster, 1999)}
+\begin{columns}[c]
+\column{0.35\textwidth}\centering
+\only<1-2>{\begin{tikzpicture}[scale=1.18,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-2.0) rectangle (2.2,0.6);
+\node[cell,] (d-0-0) at (0.000,0.000) {$100$};
+\node[cell,] (d-0-1) at (0.750,0.000) {$1$};
+\node[cell,] (d-0-2) at (1.500,0.000) {$0$};
+\node[cell,] (d-1-0) at (0.000,-0.750) {$1$};
+\node[cell,] (d-1-1) at (0.750,-0.750) {$3$};
+\node[cell,] (d-1-2) at (1.500,-0.750) {$0$};
+\node[cell,] (d-2-0) at (0.000,-1.500) {$0$};
+\node[cell,] (d-2-1) at (0.750,-1.500) {$0$};
+\node[cell,] (d-2-2) at (1.500,-1.500) {$5$};
+\draw[thick] (-0.305,0.395) -- (-0.435,0.395) -- (-0.435,-1.895) -- (-0.305,-1.895);
+\draw[thick] (1.805,0.395) -- (1.935,0.395) -- (1.935,-1.895) -- (1.805,-1.895);
+\end{tikzpicture}}%
+\only<3>{\begin{tikzpicture}[scale=1.18,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-2.0) rectangle (2.2,0.6);
+\node[cell,pick] (d-0-0) at (0.000,0.000) {$100$};
+\node[cell,] (d-0-1) at (0.750,0.000) {$1$};
+\node[cell,] (d-0-2) at (1.500,0.000) {$0$};
+\node[cell,] (d-1-0) at (0.000,-0.750) {$1$};
+\node[cell,pick] (d-1-1) at (0.750,-0.750) {$3$};
+\node[cell,] (d-1-2) at (1.500,-0.750) {$0$};
+\node[cell,] (d-2-0) at (0.000,-1.500) {$0$};
+\node[cell,] (d-2-1) at (0.750,-1.500) {$0$};
+\node[cell,pick] (d-2-2) at (1.500,-1.500) {$5$};
+\draw[thick] (-0.305,0.395) -- (-0.435,0.395) -- (-0.435,-1.895) -- (-0.305,-1.895);
+\draw[thick] (1.805,0.395) -- (1.935,0.395) -- (1.935,-1.895) -- (1.805,-1.895);
+\end{tikzpicture}}%
+\only<4>{\begin{tikzpicture}[scale=1.18,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-2.0) rectangle (2.2,0.6);
+\node[cell,] (d-0-0) at (0.000,0.000) {$100$};
+\node[cell,pickm] (d-0-1) at (0.750,0.000) {$1$};
+\node[cell,] (d-0-2) at (1.500,0.000) {$0$};
+\node[cell,pickm] (d-1-0) at (0.000,-0.750) {$1$};
+\node[cell,] (d-1-1) at (0.750,-0.750) {$3$};
+\node[cell,] (d-1-2) at (1.500,-0.750) {$0$};
+\node[cell,] (d-2-0) at (0.000,-1.500) {$0$};
+\node[cell,] (d-2-1) at (0.750,-1.500) {$0$};
+\node[cell,pickm] (d-2-2) at (1.500,-1.500) {$5$};
+\draw[thick] (-0.305,0.395) -- (-0.435,0.395) -- (-0.435,-1.895) -- (-0.305,-1.895);
+\draw[thick] (1.805,0.395) -- (1.935,0.395) -- (1.935,-1.895) -- (1.805,-1.895);
+\end{tikzpicture}}%
+\only<5->{\begin{tikzpicture}[scale=1.18,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-2.0) rectangle (2.2,0.6);
+\node[cell,pick] (d-0-0) at (0.000,0.000) {$100$};
+\node[cell,] (d-0-1) at (0.750,0.000) {$1$};
+\node[cell,] (d-0-2) at (1.500,0.000) {$0$};
+\node[cell,] (d-1-0) at (0.000,-0.750) {$1$};
+\node[cell,pick] (d-1-1) at (0.750,-0.750) {$3$};
+\node[cell,] (d-1-2) at (1.500,-0.750) {$0$};
+\node[cell,] (d-2-0) at (0.000,-1.500) {$0$};
+\node[cell,] (d-2-1) at (0.750,-1.500) {$0$};
+\node[cell,pick] (d-2-2) at (1.500,-1.500) {$5$};
+\draw[thick] (-0.305,0.395) -- (-0.435,0.395) -- (-0.435,-1.895) -- (-0.305,-1.895);
+\draw[thick] (1.805,0.395) -- (1.935,0.395) -- (1.935,-1.895) -- (1.805,-1.895);
+\end{tikzpicture}}
+\column{0.63\textwidth}
+\begin{overlayarea}{\linewidth}{5.4cm}
+\only<1>{MC64 একটা পুরনো, প্রতিষ্ঠিত algorithm। বানানো হয়েছিল \textbf{direct solver}-এর জন্য — pivot বড় রাখলে elimination numerically stable থাকে।\par\vspace{0.2cm}
+\begin{block}{MC64-এর objective}
+diagonal-এর সংখ্যাগুলোর \textbf{গুণফল সর্বোচ্চ} করো: \;$\max \prod_i |a_{i,\pi(i)}|$
+\end{block}}
+\only<2>{এই 3$\times$3-এ row 3-এর একটাই option: column 3 (মান 5)।\par
+row 1 আর row 2-এর দুইটা উপায় আছে। দুটোই দেখি।}
+\only<3>{\textbf{Assignment A} (নীল বৃত্ত):\par row1$\to$col1 (100), row2$\to$col2 (3), row3$\to$col3 (5)\par\vspace{0.1cm}
+গুণফল $= 100 \times 3 \times 5 = \mathbf{1500}$}
+\only<4>{\textbf{Assignment B} (বেগুনি বৃত্ত):\par row1$\to$col2 (1), row2$\to$col1 (1), row3$\to$col3 (5)\par\vspace{0.1cm}
+গুণফল $= 1 \times 1 \times 5 = \mathbf{5}$}
+\only<5>{$1500 \gg 5$, তাই MC64 বাছে \textbf{A}: diagonal হবে $(100, 3, 5)$।\par\vspace{0.2cm}
+পুরো matrix-এ perfect matching থাকলে MC64 একটা বৈধ nonzero diagonal পাবেই। তাই \gr{"শূন্য সরানো" কাজটা MC64 নির্ভরযোগ্যভাবে করে।}}
+\end{overlayarea}
+\end{columns}
+\end{frame}
+
+
+\begin{frame}{৬. MC64 কীভাবে solve করে: গুণফল $\rightarrow$ cost-এর যোগফল}
+\begin{columns}[c]
+\column{0.40\textwidth}\centering
+\only<1>{\begin{tikzpicture}[scale=1.18,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-2.0) rectangle (2.2,0.6);
+\node[cell,] (d-0-0) at (0.000,0.000) {$100$};
+\node[cell,] (d-0-1) at (0.750,0.000) {$1$};
+\node[cell,] (d-0-2) at (1.500,0.000) {$0$};
+\node[cell,] (d-1-0) at (0.000,-0.750) {$1$};
+\node[cell,] (d-1-1) at (0.750,-0.750) {$3$};
+\node[cell,] (d-1-2) at (1.500,-0.750) {$0$};
+\node[cell,] (d-2-0) at (0.000,-1.500) {$0$};
+\node[cell,] (d-2-1) at (0.750,-1.500) {$0$};
+\node[cell,] (d-2-2) at (1.500,-1.500) {$5$};
+\draw[thick] (-0.305,0.395) -- (-0.435,0.395) -- (-0.435,-1.895) -- (-0.305,-1.895);
+\draw[thick] (1.805,0.395) -- (1.935,0.395) -- (1.935,-1.895) -- (1.805,-1.895);
+\end{tikzpicture}}%
+\only<2>{\begin{tikzpicture}[scale=1.18,every node/.style={transform shape}]
+\path[use as bounding box] (-0.7,-2.5) rectangle (2.7,0.7);
+\node[cell,] (k-0-0) at (0.000,0.000) {$-4.61$};
+\node[cell,] (k-0-1) at (0.950,0.000) {$0$};
+\node[cell,] (k-0-2) at (1.900,0.000) {$\infty$};
+\node[cell,] (k-1-0) at (0.000,-0.950) {$0$};
+\node[cell,] (k-1-1) at (0.950,-0.950) {$-1.10$};
+\node[cell,] (k-1-2) at (1.900,-0.950) {$\infty$};
+\node[cell,] (k-2-0) at (0.000,-1.900) {$\infty$};
+\node[cell,] (k-2-1) at (0.950,-1.900) {$\infty$};
+\node[cell,] (k-2-2) at (1.900,-1.900) {$-1.61$};
+\draw[thick] (-0.405,0.495) -- (-0.535,0.495) -- (-0.535,-2.395) -- (-0.405,-2.395);
+\draw[thick] (2.305,0.495) -- (2.435,0.495) -- (2.435,-2.395) -- (2.305,-2.395);
+\end{tikzpicture}}%
+\only<3->{\begin{tikzpicture}[scale=1.18,every node/.style={transform shape}]
+\path[use as bounding box] (-0.7,-2.5) rectangle (2.7,0.7);
+\node[cell,pick] (k-0-0) at (0.000,0.000) {$-4.61$};
+\node[cell,] (k-0-1) at (0.950,0.000) {$0$};
+\node[cell,] (k-0-2) at (1.900,0.000) {$\infty$};
+\node[cell,] (k-1-0) at (0.000,-0.950) {$0$};
+\node[cell,pick] (k-1-1) at (0.950,-0.950) {$-1.10$};
+\node[cell,] (k-1-2) at (1.900,-0.950) {$\infty$};
+\node[cell,] (k-2-0) at (0.000,-1.900) {$\infty$};
+\node[cell,] (k-2-1) at (0.950,-1.900) {$\infty$};
+\node[cell,pick] (k-2-2) at (1.900,-1.900) {$-1.61$};
+\draw[thick] (-0.405,0.495) -- (-0.535,0.495) -- (-0.535,-2.395) -- (-0.405,-2.395);
+\draw[thick] (2.305,0.495) -- (2.435,0.495) -- (2.435,-2.395) -- (2.305,-2.395);
+\end{tikzpicture}}
+\column{0.58\textwidth}
+\begin{overlayarea}{\linewidth}{5.4cm}
+\only<1>{গুণফল নিয়ে কাজ করা কঠিন। কিন্তু $\log$ নিলে গুণ হয়ে যায় যোগ:
+\[ \log \prod |a_{i,\pi(i)}| = \sum \log |a_{i,\pi(i)}| \]}
+\only<2>{প্রতিটা ঘরে \textbf{cost} $= -\ln|a_{ij}|$ বসাই। শূন্য ঘরে cost $= \infty$ (নিষিদ্ধ)।\par\vspace{0.1cm}
+বড় সংখ্যা $\rightarrow$ ছোট cost।\; $\ln 100 = 4.61$,\; $\ln 3 = 1.10$,\; $\ln 5 = 1.61$,\; $\ln 1 = 0$।}
+\only<3>{এখন প্রশ্ন: কোন assignment-এর মোট cost সবচেয়ে কম?\par\vspace{0.1cm}
+A: $-4.61 - 1.10 - 1.61 = -7.32$\par
+B: $0 + 0 - 1.61 = -1.61$\par\vspace{0.1cm}
+সবচেয়ে কম cost $=$ সবচেয়ে বড় গুণফল \cmark}
+\only<4>{এই "মোট cost সর্বনিম্ন" প্রশ্নটা classic assignment problem। \textbf{Hungarian algorithm} এটা exact-ভাবে solve করে।\par\vspace{0.2cm}
+আমাদের code-এ: \texttt{scipy.optimize.linear\_sum\_assignment}।}
+\end{overlayarea}
+\end{columns}
+\end{frame}
+
+
+\begin{frame}{৬. MC64 আমাদের 3$\times$3-এ কোনটা বাছে?}
+\[ A = \begin{pmatrix} 0 & 3 & 2\\ 7 & 4 & 5\\ 6 & 0 & 4\end{pmatrix} \]
+\begin{center}\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{cccc}
+\toprule অপশন & diagonal-এ যাবে & গুণফল & $\ln$(গুণফল)\\\midrule
+\uncover<2->{ক} & \uncover<2->{$3,\;7,\;4$} & \uncover<2->{$84$} & \uncover<2->{$4.431$}\\
+\uncover<3->{খ} & \uncover<3->{$3,\;5,\;6$} & \uncover<3->{$\mathbf{90}$} & \uncover<3->{$\mathbf{4.500}$}\\
+\uncover<4->{গ} & \uncover<4->{$2,\;4,\;6$} & \uncover<4->{$48$} & \uncover<4->{$3.871$}\\
+\bottomrule
+\end{tabular}\end{center}
+\only<5->{MC64 বাছে \textbf{অপশন খ} (গুণফল 90)। নতুন matrix:
+\[ A_{\text{MC64}} = \begin{pmatrix} 6 & 0 & 4\\ 0 & 3 & 2\\ 7 & 4 & 5\end{pmatrix} \qquad \text{diagonal } 6, 3, 5 \;\cmark \]}
+\only<6>{\centering\bn{শূন্য সরানো হলো। কিন্তু Gauss-Seidel কি এখন converge করবে?}}
+\end{frame}
+
+
+\begin{frame}{৬. MC64-এর ভেতরে: Hungarian algorithm, ধাপে ধাপে}
+\begin{columns}[c]
+\column{0.4\textwidth}\centering
+\only<1>{\begin{tikzpicture}[scale=1.18,every node/.style={transform shape}]
+\path[use as bounding box] (-0.7,-2.5) rectangle (2.7,0.7);
+\node[cell,] (h-0-0) at (0.000,0.000) {$\infty$};
+\node[cell,] (h-0-1) at (0.950,0.000) {$-1.10$};
+\node[cell,] (h-0-2) at (1.900,0.000) {$-0.69$};
+\node[cell,] (h-1-0) at (0.000,-0.950) {$-1.95$};
+\node[cell,] (h-1-1) at (0.950,-0.950) {$-1.39$};
+\node[cell,] (h-1-2) at (1.900,-0.950) {$-1.61$};
+\node[cell,] (h-2-0) at (0.000,-1.900) {$-1.79$};
+\node[cell,] (h-2-1) at (0.950,-1.900) {$\infty$};
+\node[cell,] (h-2-2) at (1.900,-1.900) {$-1.39$};
+\draw[thick] (-0.405,0.495) -- (-0.535,0.495) -- (-0.535,-2.395) -- (-0.405,-2.395);
+\draw[thick] (2.305,0.495) -- (2.435,0.495) -- (2.435,-2.395) -- (2.305,-2.395);
+\end{tikzpicture}}%
+\only<2>{\begin{tikzpicture}[scale=1.18,every node/.style={transform shape}]
+\path[use as bounding box] (-0.7,-2.5) rectangle (2.7,0.7);
+\node[cell,] (h-0-0) at (0.000,0.000) {$\infty$};
+\node[cell,hl] (h-0-1) at (0.950,0.000) {$-1.10$};
+\node[cell,] (h-0-2) at (1.900,0.000) {$-0.69$};
+\node[cell,hl] (h-1-0) at (0.000,-0.950) {$-1.95$};
+\node[cell,] (h-1-1) at (0.950,-0.950) {$-1.39$};
+\node[cell,] (h-1-2) at (1.900,-0.950) {$-1.61$};
+\node[cell,hl] (h-2-0) at (0.000,-1.900) {$-1.79$};
+\node[cell,] (h-2-1) at (0.950,-1.900) {$\infty$};
+\node[cell,] (h-2-2) at (1.900,-1.900) {$-1.39$};
+\draw[thick] (-0.405,0.495) -- (-0.535,0.495) -- (-0.535,-2.395) -- (-0.405,-2.395);
+\draw[thick] (2.305,0.495) -- (2.435,0.495) -- (2.435,-2.395) -- (2.305,-2.395);
+\end{tikzpicture}}%
+\only<3>{\begin{tikzpicture}[scale=1.18,every node/.style={transform shape}]
+\path[use as bounding box] (-0.7,-2.5) rectangle (2.7,0.7);
+\node[cell,] (h-0-0) at (0.000,0.000) {$\infty$};
+\node[cell,ok] (h-0-1) at (0.950,0.000) {$0$};
+\node[cell,] (h-0-2) at (1.900,0.000) {$0.41$};
+\node[cell,ok] (h-1-0) at (0.000,-0.950) {$0$};
+\node[cell,] (h-1-1) at (0.950,-0.950) {$0.56$};
+\node[cell,] (h-1-2) at (1.900,-0.950) {$0.34$};
+\node[cell,ok] (h-2-0) at (0.000,-1.900) {$0$};
+\node[cell,] (h-2-1) at (0.950,-1.900) {$\infty$};
+\node[cell,] (h-2-2) at (1.900,-1.900) {$0.41$};
+\draw[thick] (-0.405,0.495) -- (-0.535,0.495) -- (-0.535,-2.395) -- (-0.405,-2.395);
+\draw[thick] (2.305,0.495) -- (2.435,0.495) -- (2.435,-2.395) -- (2.305,-2.395);
+\end{tikzpicture}}%
+\only<4>{\begin{tikzpicture}[scale=1.18,every node/.style={transform shape}]
+\path[use as bounding box] (-0.7,-2.5) rectangle (2.7,0.7);
+\node[cell,] (h-0-0) at (0.000,0.000) {$\infty$};
+\node[cell,ok] (h-0-1) at (0.950,0.000) {$0$};
+\node[cell,] (h-0-2) at (1.900,0.000) {$0.41$};
+\node[cell,ok] (h-1-0) at (0.000,-0.950) {$0$};
+\node[cell,] (h-1-1) at (0.950,-0.950) {$0.56$};
+\node[cell,hl] (h-1-2) at (1.900,-0.950) {$0.34$};
+\node[cell,ok] (h-2-0) at (0.000,-1.900) {$0$};
+\node[cell,] (h-2-1) at (0.950,-1.900) {$\infty$};
+\node[cell,] (h-2-2) at (1.900,-1.900) {$0.41$};
+\draw[thick] (-0.405,0.495) -- (-0.535,0.495) -- (-0.535,-2.395) -- (-0.405,-2.395);
+\draw[thick] (2.305,0.495) -- (2.435,0.495) -- (2.435,-2.395) -- (2.305,-2.395);
+\end{tikzpicture}}%
+\only<5>{\begin{tikzpicture}[scale=1.18,every node/.style={transform shape}]
+\path[use as bounding box] (-0.7,-2.5) rectangle (2.7,0.7);
+\node[cell,] (h-0-0) at (0.000,0.000) {$\infty$};
+\node[cell,ok] (h-0-1) at (0.950,0.000) {$0$};
+\node[cell,] (h-0-2) at (1.900,0.000) {$0.07$};
+\node[cell,ok] (h-1-0) at (0.000,-0.950) {$0$};
+\node[cell,] (h-1-1) at (0.950,-0.950) {$0.56$};
+\node[cell,ok] (h-1-2) at (1.900,-0.950) {$0$};
+\node[cell,ok] (h-2-0) at (0.000,-1.900) {$0$};
+\node[cell,] (h-2-1) at (0.950,-1.900) {$\infty$};
+\node[cell,] (h-2-2) at (1.900,-1.900) {$0.07$};
+\draw[thick] (-0.405,0.495) -- (-0.535,0.495) -- (-0.535,-2.395) -- (-0.405,-2.395);
+\draw[thick] (2.305,0.495) -- (2.435,0.495) -- (2.435,-2.395) -- (2.305,-2.395);
+\end{tikzpicture}}%
+\only<6>{\begin{tikzpicture}[scale=1.18,every node/.style={transform shape}]
+\path[use as bounding box] (-0.7,-2.5) rectangle (2.7,0.7);
+\node[cell,] (h-0-0) at (0.000,0.000) {$\infty$};
+\node[cell,ok,pick] (h-0-1) at (0.950,0.000) {$0$};
+\node[cell,] (h-0-2) at (1.900,0.000) {$0.07$};
+\node[cell,ok] (h-1-0) at (0.000,-0.950) {$0$};
+\node[cell,] (h-1-1) at (0.950,-0.950) {$0.56$};
+\node[cell,ok] (h-1-2) at (1.900,-0.950) {$0$};
+\node[cell,ok] (h-2-0) at (0.000,-1.900) {$0$};
+\node[cell,] (h-2-1) at (0.950,-1.900) {$\infty$};
+\node[cell,] (h-2-2) at (1.900,-1.900) {$0.07$};
+\draw[thick] (-0.405,0.495) -- (-0.535,0.495) -- (-0.535,-2.395) -- (-0.405,-2.395);
+\draw[thick] (2.305,0.495) -- (2.435,0.495) -- (2.435,-2.395) -- (2.305,-2.395);
+\end{tikzpicture}}%
+\only<7>{\begin{tikzpicture}[scale=1.18,every node/.style={transform shape}]
+\path[use as bounding box] (-0.7,-2.5) rectangle (2.7,0.7);
+\node[cell,] (h-0-0) at (0.000,0.000) {$\infty$};
+\node[cell,ok,pick] (h-0-1) at (0.950,0.000) {$0$};
+\node[cell,] (h-0-2) at (1.900,0.000) {$0.07$};
+\node[cell,ok] (h-1-0) at (0.000,-0.950) {$0$};
+\node[cell,] (h-1-1) at (0.950,-0.950) {$0.56$};
+\node[cell,ok] (h-1-2) at (1.900,-0.950) {$0$};
+\node[cell,ok,pick] (h-2-0) at (0.000,-1.900) {$0$};
+\node[cell,] (h-2-1) at (0.950,-1.900) {$\infty$};
+\node[cell,] (h-2-2) at (1.900,-1.900) {$0.07$};
+\draw[thick] (-0.405,0.495) -- (-0.535,0.495) -- (-0.535,-2.395) -- (-0.405,-2.395);
+\draw[thick] (2.305,0.495) -- (2.435,0.495) -- (2.435,-2.395) -- (2.305,-2.395);
+\end{tikzpicture}}%
+\only<8>{\begin{tikzpicture}[scale=1.18,every node/.style={transform shape}]
+\path[use as bounding box] (-0.7,-2.5) rectangle (2.7,0.7);
+\node[cell,] (h-0-0) at (0.000,0.000) {$\infty$};
+\node[cell,ok,pick] (h-0-1) at (0.950,0.000) {$0$};
+\node[cell,] (h-0-2) at (1.900,0.000) {$0.07$};
+\node[cell,ok] (h-1-0) at (0.000,-0.950) {$0$};
+\node[cell,] (h-1-1) at (0.950,-0.950) {$0.56$};
+\node[cell,ok,pick] (h-1-2) at (1.900,-0.950) {$0$};
+\node[cell,ok,pick] (h-2-0) at (0.000,-1.900) {$0$};
+\node[cell,] (h-2-1) at (0.950,-1.900) {$\infty$};
+\node[cell,] (h-2-2) at (1.900,-1.900) {$0.07$};
+\draw[thick] (-0.405,0.495) -- (-0.535,0.495) -- (-0.535,-2.395) -- (-0.405,-2.395);
+\draw[thick] (2.305,0.495) -- (2.435,0.495) -- (2.435,-2.395) -- (2.305,-2.395);
+\end{tikzpicture}}%
+\only<9>{\begin{tikzpicture}[scale=1.18,every node/.style={transform shape}]
+\path[use as bounding box] (-0.7,-2.5) rectangle (2.7,0.7);
+\node[cell,zero] (h-0-0) at (0.000,0.000) {$0$};
+\node[cell,pickm] (h-0-1) at (0.950,0.000) {$3$};
+\node[cell,] (h-0-2) at (1.900,0.000) {$2$};
+\node[cell,] (h-1-0) at (0.000,-0.950) {$7$};
+\node[cell,] (h-1-1) at (0.950,-0.950) {$4$};
+\node[cell,pickm] (h-1-2) at (1.900,-0.950) {$5$};
+\node[cell,pickm] (h-2-0) at (0.000,-1.900) {$6$};
+\node[cell,] (h-2-1) at (0.950,-1.900) {$0$};
+\node[cell,] (h-2-2) at (1.900,-1.900) {$4$};
+\draw[thick] (-0.405,0.495) -- (-0.535,0.495) -- (-0.535,-2.395) -- (-0.405,-2.395);
+\draw[thick] (2.305,0.495) -- (2.435,0.495) -- (2.435,-2.395) -- (2.305,-2.395);
+\end{tikzpicture}}%
+
+\column{0.58\textwidth}
+\begin{overlayarea}{\linewidth}{5.4cm}
+\only<1>{আমাদের 3$\times$3-এর প্রতিটা ঘরে cost $= -\ln|a_{ij}|$। শূন্য ঘরে $\infty$।\par\vspace{0.1cm} যেমন $-\ln 3 = -1.10$, $-\ln 7 = -1.95$। সব $6$টা অপশন না দেখে algorithm কীভাবে সেরাটা পায়, দেখি।}
+\only<2>{\textbf{ধাপ ১:} প্রতিটা row-এর সবচেয়ে ছোট cost খুঁজি (হলুদ)।}
+\only<3>{\textbf{ধাপ ১ (শেষ):} প্রতিটা row থেকে তার minimum বিয়োগ করি। প্রতিটা row-এ অন্তত একটা $0$ এল।\par\vspace{0.1cm} \textbf{কেন চলে?} যেকোনো assignment প্রতিটা row থেকে ঠিক একটা ঘর নেয়। তাই row থেকে একই সংখ্যা বিয়োগ করলে \emph{সব} assignment-এর মোট একই পরিমাণ কমে — কে সেরা, সেটা বদলায় না।}
+\only<4>{\textbf{ধাপ ২:} এবার column-এর minimum। column 1 আর 2-এ আগেই $0$ আছে। column 3-এর minimum $0.34$ (হলুদ)।}
+\only<5>{\textbf{ধাপ ২ (শেষ):} column 3 থেকে $0.34$ বিয়োগ। একই যুক্তি — প্রতিটা assignment প্রতিটা column থেকেও ঠিক একটা ঘর নেয়।}
+\only<6>{\textbf{ধাপ ৩:} এখন শুধু $0$-গুলো দিয়ে এমন assignment খুঁজি যেখানে প্রতিটা row-column একবার।\par row 1-এর একমাত্র $0$ হলো column 2 $\rightarrow$ নিলাম।}
+\only<7>{row 3-এর একমাত্র $0$ হলো column 1 $\rightarrow$ নিলাম।}
+\only<8>{row 2-এর বাকি $0$ column 3-এ $\rightarrow$ নিলাম। তিনটা স্বাধীন $0$! মোট cost $0$, এর চেয়ে কম সম্ভব না $\Rightarrow$ \gr{এটাই সেরা।}\par\vspace{0.1cm}{\small (স্বাধীন $0$ কম পড়লে আসল algorithm আরও কিছু ধাপে সংখ্যা সমন্বয় করে; এখানে তার দরকার পড়েনি।)}}
+\only<9>{আসল matrix-এ ফিরে গেলে: row1$\to$3, row2$\to$5, row3$\to$6 — ঠিক \textbf{অপশন খ}, গুণফল 90। আগের পাতার টেবিলের সাথে মিলে গেল \cmark}
+\end{overlayarea}
+\end{columns}
+\end{frame}
+
+
+\begin{frame}{৬. MC64-এর ক্রমে Gauss-Seidel: ভুল বাড়তেই থাকে}
+\begin{columns}[T]
+\column{0.5\textwidth}
+\renewcommand{\arraystretch}{1.12}\small
+\begin{tabular}{rll}
+\toprule ধাপ & ভুল & আগের তুলনায়\\\midrule
+\uncover<1->{1} & \uncover<1->{$0.107$} & \uncover<1->{}\\
+\uncover<2->{2} & \uncover<2->{$0.157$} & \uncover<2->{$\times 1.47$}\\
+\uncover<3->{3} & \uncover<3->{$0.230$} & \uncover<3->{$\times 1.47$}\\
+\uncover<4->{4} & \uncover<4->{$0.337$} & \uncover<4->{$\times 1.47$}\\
+\uncover<5->{5} & \uncover<5->{$0.495$} & \uncover<5->{$\times 1.47$}\\
+\uncover<6->{6} & \uncover<6->{$0.726$} & \uncover<6->{$\times 1.47$}\\
+\uncover<7->{7} & \uncover<7->{$1.064$} & \uncover<7->{$\times 1.47$}\\
+\uncover<8->{8} & \uncover<8->{$1.561$} & \uncover<8->{$\times 1.47$}\\
+\bottomrule
+\end{tabular}
+\column{0.48\textwidth}
+\begin{overlayarea}{\linewidth}{5.2cm}
+\only<1-3>{Gauss-Seidel চালাচ্ছি $x^{(0)} = 0$ থেকে। ভুল ছোট হওয়ার কথা...}
+\only<4-7>{কিন্তু প্রতি ধাপে ভুল \rd{1.47 গুণ বাড়ছে}।}
+\only<8->{\begin{alertblock}{কারণ}
+এই ক্রমে $\rho(T_{GS}) = 1.467 > 1$। তাই প্রতি ধাপে ভুল প্রায় $\rho$ গুণ হয়। Method \textbf{diverge} করে।
+\end{alertblock}
+MC64 শূন্য সরিয়েছে ঠিকই, কিন্তু \textbf{convergence} নিয়ে MC64 কখনো ভাবে না।}
+\end{overlayarea}
+\end{columns}
+\end{frame}
+
+
+\begin{frame}{৭. আমাদের intuition: strict diagonal dominance}
+\begin{block}{Classic শর্ত}
+প্রতিটা row-এ diagonal-এর মান বাকি সবার যোগফলের চেয়ে বড় হলে:\;
+$|a_{ii}| > \sum_{j\ne i} |a_{ij}|$\;\; $\Longrightarrow$ Jacobi আর Gauss-Seidel দুটোই \textbf{নিশ্চিতভাবে} converge করে।
+\end{block}
+\uncover<2->{একই কথা একটা সংখ্যায় — \textbf{row ratio}:
+\[ \text{ratio}_i = \frac{\sum_{j\ne i}|a_{ij}|}{|a_{ii}|} \qquad\text{সব row-এ ratio} < 1 \;\Longleftrightarrow\; \text{strict diagonal dominance} \]}
+\uncover<3->{\textbf{MC64-এর matrix-এ হিসাব করি:} \quad
+$A_{\text{MC64}} = \begin{pmatrix} 6 & 0 & 4\\ 0 & 3 & 2\\ 7 & 4 & 5\end{pmatrix}$\par\vspace{0.15cm}}
+\uncover<4->{row 1: $\frac{0+4}{6} = 0.67$ \cmark \qquad}\uncover<5->{row 2: $\frac{0+2}{3} = 0.67$ \cmark \qquad}\uncover<6->{row 3: $\frac{7+4}{5} = \rd{2.2}$ \xmark}\par\vspace{0.2cm}
+\uncover<7->{\centering\bn{দুইটা row চমৎকার, কিন্তু একটা row-ই পুরো গ্যারান্টি ভেঙে দিল।}\par}
+\end{frame}
+
+
+\begin{frame}{৭. কেন "সবচেয়ে খারাপ row"-টাই আসল}
+\small
+\begin{overlayarea}{\textwidth}{6.1cm}
+\only<1->{Jacobi-র iteration matrix $T_J = -D^{-1}(L+U)$-এর row $i$-তে entry-গুলো হলো $-\dfrac{a_{ij}}{a_{ii}}$।\par\vspace{0.2cm}}
+\only<2->{তাহলে row $i$-এর entry-গুলোর পরম মানের যোগফল $= \dfrac{\sum_{j\ne i}|a_{ij}|}{|a_{ii}|} = \text{ratio}_i$ !\par\vspace{0.2cm}}
+\only<3->{সব row-এর মধ্যে সবচেয়ে বড় যোগফলকে বলে $\|T_J\|_\infty$। অর্থাৎ
+\[ \max_i \text{ratio}_i = \|T_J\|_\infty \;\ge\; \rho(T_J) \]}
+\only<4->{\begin{exampleblock}{মানে}
+সবচেয়ে খারাপ ratio যদি 1-এর নিচে নামে, তাহলে $\rho(T_J) < 1$ — convergence নিশ্চিত।
+worst ratio কমানো মানে $\rho$-এর উপরের সীমাটা নিচে নামানো।
+\end{exampleblock}}
+\only<5->{\textbf{শিকলের উদাহরণ:} শিকল ততটাই মজবুত যতটা তার সবচেয়ে দুর্বল আংটা।
+10টা row-এর 9টা ভালো হলেও 1টা খারাপ row থাকলে গ্যারান্টি নেই।}
+\end{overlayarea}
+\end{frame}
+
+
+\begin{frame}{৭. MC64 আসলে কী optimize করে? (min-sum-এর গল্প)}
+\small
+\begin{overlayarea}{\textwidth}{6.3cm}
+\only<1->{প্রথমে আমরা একটা "min-sum" objective বানিয়েছিলাম: সব row-এর ratio-র যোগফল কমাও (log রূপে)।\par\vspace{0.15cm}}
+\only<2->{একটা সহজ সম্পর্ক:\quad $1 + \text{ratio}_i = \dfrac{\text{row } i\text{-এর মোট}}{|a_{ii}|}$\par\vspace{0.15cm}}
+\only<3->{দুই পাশে $\log$ নিয়ে সব row যোগ করি:
+\[ \sum_i \log(1+\text{ratio}_i) \;=\; \underbrace{\sum_i \log(\text{row}_i\text{-এর মোট})}_{\text{permutation-এ বদলায় না}} \;-\; \underbrace{\sum_i \log|a_{ii}|}_{\text{MC64 এটাকেই বড় করে}} \]}
+\end{overlayarea}
+\end{frame}
+
+\begin{frame}{৭. চমক: min-sum আসলে MC64}
+\small
+\[ \underbrace{\sum_i \log(1+\text{ratio}_i)}_{\text{min-sum কমায়}} \;=\; \text{ধ্রুবক} \;-\; \underbrace{\sum_i \log|a_{ii}|}_{\text{MC64 বাড়ায়}} \]
+\begin{overlayarea}{\textwidth}{4.6cm}
+\only<1->{\begin{alertblock}{মানে}
+বাম দিক ছোট করা আর ডানের শেষ অংশ বড় করা একই কাজ। \textbf{min-sum আর MC64 হুবহু একই জিনিস!}\par
+193টা random matrix-এ যাচাই: 193টাতেই একই উত্তর। (test: \texttt{test\_minsum\_is\_mc64\_under\_another\_name})
+\end{alertblock}}
+\only<2->{আমাদের 3$\times$3-এ: ধ্রুবক $= \ln 5 + \ln 16 + \ln 10 = 6.685$।\;
+অপশন খ: $6.685 - \ln 90 = 2.185$ (সবচেয়ে ছোট) — MC64-এর পছন্দও খ \cmark\par\vspace{0.15cm}}
+\only<3->{\textbf{আসল শিক্ষা:} MC64 সব row-এর \textbf{গড়} ভালো করে। একটা row খারাপ হলেও বাকিরা ভালো হলে MC64 খুশি। কিন্তু dominance লাগে \textbf{প্রতিটা} row-এ।}
+\end{overlayarea}
+\end{frame}
+
+
+\begin{frame}{৭. আমাদের objective: bottleneck}
+\begin{block}{Bottleneck}
+\[ \text{minimize}\;\; \max_i \;\frac{\sum_{j\ne i}|a_{ij}|}{|a_{ii}|} \qquad \text{(সবচেয়ে খারাপ row-টাকে যতটা পারা যায় ভালো করো)} \]
+\end{block}
+\uncover<2->{\begin{center}\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{ccccc}
+\toprule অপশন & তিন row-এর ratio & সবচেয়ে খারাপ & $\sum\log(1+r)$ & গুণফল\\\midrule
+ক & $0.67,\;1.29,\;1.50$ & \only<4->{\gr{1.50}}\only<-3>{1.50} & 2.254 & 84\\
+খ & $0.67,\;\rd{2.20},\;0.67$ & 2.20 & \only<3->{\textcolor{LSpurple}{\textbf{2.185}}}\only<-2>{2.185} & \only<3->{\textcolor{LSpurple}{\textbf{90}}}\only<-2>{90}\\
+গ & $1.50,\;3.00,\;0.67$ & 3.00 & 2.813 & 48\\\bottomrule
+\end{tabular}\end{center}}
+\only<3>{\textcolor{LSpurple}{\textbf{MC64 (= min-sum)}} বাছে \textbf{খ}: গড়ের হিসাবে সেরা, কিন্তু row 2-এর ratio 2.2।}
+\only<4->{\textcolor{LSgreen}{\textbf{Bottleneck}} বাছে \textbf{ক}: কোনো row-এর ratio 1.5-এর বেশি না।}
+\only<5>{\par\vspace{0.1cm}খেয়াল করো: ক-তেও worst ratio 1-এর উপরে। গ্যারান্টি এখানে কেউই পায় না — কিন্তু দুর্বলতম row অনেক কম দুর্বল। এর ফল একটু পরে দেখব।}
+\end{frame}
+
+
+\begin{frame}{৮. Bottleneck, ধাপে ধাপে — ধাপ ১: ratio-র মানচিত্র}
+\begin{columns}[c]
+\column{0.42\textwidth}\centering
+\only<1>{\begin{tikzpicture}[scale=1.18,every node/.style={transform shape}]
+\path[use as bounding box] (-0.8,-2.4) rectangle (3.6,0.7);
+\node[cell,] (R-0-0) at (0.000,0.000) {$0$};
+\node[cell,] (R-0-1) at (0.900,0.000) {$3$};
+\node[cell,] (R-0-2) at (1.800,0.000) {$2$};
+\node[cell,] (R-1-0) at (0.000,-0.900) {$7$};
+\node[cell,] (R-1-1) at (0.900,-0.900) {$4$};
+\node[cell,] (R-1-2) at (1.800,-0.900) {$5$};
+\node[cell,] (R-2-0) at (0.000,-1.800) {$6$};
+\node[cell,] (R-2-1) at (0.900,-1.800) {$0$};
+\node[cell,] (R-2-2) at (1.800,-1.800) {$4$};
+\draw[thick] (-0.380,0.470) -- (-0.510,0.470) -- (-0.510,-2.270) -- (-0.380,-2.270);
+\draw[thick] (2.180,0.470) -- (2.310,0.470) -- (2.310,-2.270) -- (2.180,-2.270);
+\node[font=\scriptsize,text=LSgray] at (3.06,0.00) {মোট 5};
+\node[font=\scriptsize,text=LSgray] at (3.06,-0.90) {মোট 16};
+\node[font=\scriptsize,text=LSgray] at (3.06,-1.80) {মোট 10};
+\end{tikzpicture}}%
+\only<2>{\begin{tikzpicture}[scale=1.18,every node/.style={transform shape}]
+\path[use as bounding box] (-0.8,-2.4) rectangle (3.6,0.7);
+\node[cell,bad] (R-0-0) at (0.000,0.000) {$\text{-}$};
+\node[cell,ok,hl] (R-0-1) at (0.900,0.000) {$0.67$};
+\node[cell,,hl] (R-0-2) at (1.800,0.000) {$1.5$};
+\node[cell,dim] (R-1-0) at (0.000,-0.900) {$7$};
+\node[cell,dim] (R-1-1) at (0.900,-0.900) {$4$};
+\node[cell,dim] (R-1-2) at (1.800,-0.900) {$5$};
+\node[cell,dim] (R-2-0) at (0.000,-1.800) {$6$};
+\node[cell,dim] (R-2-1) at (0.900,-1.800) {$0$};
+\node[cell,dim] (R-2-2) at (1.800,-1.800) {$4$};
+\draw[thick] (-0.380,0.470) -- (-0.510,0.470) -- (-0.510,-2.270) -- (-0.380,-2.270);
+\draw[thick] (2.180,0.470) -- (2.310,0.470) -- (2.310,-2.270) -- (2.180,-2.270);
+\node[font=\scriptsize,text=LSgray] at (3.06,0.00) {মোট 5};
+\node[font=\scriptsize,text=LSgray] at (3.06,-0.90) {মোট 16};
+\node[font=\scriptsize,text=LSgray] at (3.06,-1.80) {মোট 10};
+\end{tikzpicture}}%
+\only<3>{\begin{tikzpicture}[scale=1.18,every node/.style={transform shape}]
+\path[use as bounding box] (-0.8,-2.4) rectangle (3.6,0.7);
+\node[cell,bad] (R-0-0) at (0.000,0.000) {$\text{-}$};
+\node[cell,ok] (R-0-1) at (0.900,0.000) {$0.67$};
+\node[cell,] (R-0-2) at (1.800,0.000) {$1.5$};
+\node[cell,,hl] (R-1-0) at (0.000,-0.900) {$1.29$};
+\node[cell,,hl] (R-1-1) at (0.900,-0.900) {$3$};
+\node[cell,,hl] (R-1-2) at (1.800,-0.900) {$2.2$};
+\node[cell,dim] (R-2-0) at (0.000,-1.800) {$6$};
+\node[cell,dim] (R-2-1) at (0.900,-1.800) {$0$};
+\node[cell,dim] (R-2-2) at (1.800,-1.800) {$4$};
+\draw[thick] (-0.380,0.470) -- (-0.510,0.470) -- (-0.510,-2.270) -- (-0.380,-2.270);
+\draw[thick] (2.180,0.470) -- (2.310,0.470) -- (2.310,-2.270) -- (2.180,-2.270);
+\node[font=\scriptsize,text=LSgray] at (3.06,0.00) {মোট 5};
+\node[font=\scriptsize,text=LSgray] at (3.06,-0.90) {মোট 16};
+\node[font=\scriptsize,text=LSgray] at (3.06,-1.80) {মোট 10};
+\end{tikzpicture}}%
+\only<4>{\begin{tikzpicture}[scale=1.18,every node/.style={transform shape}]
+\path[use as bounding box] (-0.8,-2.4) rectangle (3.6,0.7);
+\node[cell,bad] (R-0-0) at (0.000,0.000) {$\text{-}$};
+\node[cell,ok] (R-0-1) at (0.900,0.000) {$0.67$};
+\node[cell,] (R-0-2) at (1.800,0.000) {$1.5$};
+\node[cell,] (R-1-0) at (0.000,-0.900) {$1.29$};
+\node[cell,] (R-1-1) at (0.900,-0.900) {$3$};
+\node[cell,] (R-1-2) at (1.800,-0.900) {$2.2$};
+\node[cell,ok,hl] (R-2-0) at (0.000,-1.800) {$0.67$};
+\node[cell,bad] (R-2-1) at (0.900,-1.800) {$\text{-}$};
+\node[cell,,hl] (R-2-2) at (1.800,-1.800) {$1.5$};
+\draw[thick] (-0.380,0.470) -- (-0.510,0.470) -- (-0.510,-2.270) -- (-0.380,-2.270);
+\draw[thick] (2.180,0.470) -- (2.310,0.470) -- (2.310,-2.270) -- (2.180,-2.270);
+\node[font=\scriptsize,text=LSgray] at (3.06,0.00) {মোট 5};
+\node[font=\scriptsize,text=LSgray] at (3.06,-0.90) {মোট 16};
+\node[font=\scriptsize,text=LSgray] at (3.06,-1.80) {মোট 10};
+\end{tikzpicture}}%
+\only<5>{\begin{tikzpicture}[scale=1.18,every node/.style={transform shape}]
+\path[use as bounding box] (-0.8,-2.4) rectangle (3.6,0.7);
+\node[cell,bad] (R-0-0) at (0.000,0.000) {$\text{-}$};
+\node[cell,ok] (R-0-1) at (0.900,0.000) {$0.67$};
+\node[cell,] (R-0-2) at (1.800,0.000) {$1.5$};
+\node[cell,] (R-1-0) at (0.000,-0.900) {$1.29$};
+\node[cell,] (R-1-1) at (0.900,-0.900) {$3$};
+\node[cell,] (R-1-2) at (1.800,-0.900) {$2.2$};
+\node[cell,ok] (R-2-0) at (0.000,-1.800) {$0.67$};
+\node[cell,bad] (R-2-1) at (0.900,-1.800) {$\text{-}$};
+\node[cell,] (R-2-2) at (1.800,-1.800) {$1.5$};
+\draw[thick] (-0.380,0.470) -- (-0.510,0.470) -- (-0.510,-2.270) -- (-0.380,-2.270);
+\draw[thick] (2.180,0.470) -- (2.310,0.470) -- (2.310,-2.270) -- (2.180,-2.270);
+\node[font=\scriptsize,text=LSgray] at (3.06,0.00) {মোট 5};
+\node[font=\scriptsize,text=LSgray] at (3.06,-0.90) {মোট 16};
+\node[font=\scriptsize,text=LSgray] at (3.06,-1.80) {মোট 10};
+\end{tikzpicture}}%
+
+\column{0.56\textwidth}
+\begin{overlayarea}{\linewidth}{5.2cm}
+\only<1>{\textbf{ধাপ ১: \texttt{row\_ratios(A)}}\par প্রতিটা nonzero ঘরের জন্য প্রশ্ন: \emph{``এই ঘরটাকে diagonal বানালে ওই row-এর ratio কত হবে?''}\par\vspace{0.1cm}$R_{ij} = \dfrac{\text{row মোট} - |a_{ij}|}{|a_{ij}|}$ \par\vspace{0.1cm} ডানে প্রতিটা row-এর মোট লেখা।}
+\only<2>{row 1 (মোট 5):\par $\frac{5-3}{3} = 0.67,\qquad \frac{5-2}{2} = 1.5$\par শূন্য ঘর $(1,1)$ বাদ (—)।}
+\only<3>{row 2 (মোট 16):\par $\frac{16-7}{7} = 1.29,\;\; \frac{16-4}{4} = 3,\;\; \frac{16-5}{5} = 2.2$}
+\only<4>{row 3 (মোট 10):\par $\frac{10-6}{6} = 0.67,\qquad \frac{10-4}{4} = 1.5$}
+\only<5>{এই $R$ matrix-টাই এখন আমাদের মানচিত্র। নীলচে ঘর $=$ ratio $< 1$।\par\vspace{0.1cm}\bn{লক্ষ্য:} প্রতিটা row-column থেকে একটা করে ঘর বাছতে হবে, যাতে বাছা ঘরগুলোর মধ্যে \textbf{সবচেয়ে বড়} মানটা যতটা সম্ভব ছোট হয়।}
+\end{overlayarea}
+\end{columns}
+\end{frame}
+
+
+\begin{frame}{৮. ধাপ ২: threshold-এর উপর binary search}
+\begin{center}
+\only<1>{\begin{tikzpicture}[scale=1.1,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-0.95) rectangle (5.0,0.4);
+\node[draw=LSgray,fill=white,minimum width=9mm,minimum height=6mm,font=\small] (t0) at (0.00,0) {$0.67$};
+\node[draw=LSgray,fill=white,minimum width=9mm,minimum height=6mm,font=\small] (t1) at (1.10,0) {$1.29$};
+\node[draw=LSgray,fill=white,minimum width=9mm,minimum height=6mm,font=\small] (t2) at (2.20,0) {$1.5$};
+\node[draw=LSgray,fill=white,minimum width=9mm,minimum height=6mm,font=\small] (t3) at (3.30,0) {$2.2$};
+\node[draw=LSgray,fill=white,minimum width=9mm,minimum height=6mm,font=\small] (t4) at (4.40,0) {$3$};
+\node[font=\scriptsize,text=LSteal] at (0.00,-0.55) {lo};
+\node[font=\scriptsize,text=LSteal] at (4.40,-0.75) {hi};
+\end{tikzpicture}}%
+\only<2>{\begin{tikzpicture}[scale=1.1,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-0.95) rectangle (5.0,0.4);
+\node[draw=LSgray,fill=white,minimum width=9mm,minimum height=6mm,font=\small] (t0) at (0.00,0) {$0.67$};
+\node[draw=LSgray,fill=white,minimum width=9mm,minimum height=6mm,font=\small] (t1) at (1.10,0) {$1.29$};
+\node[draw=LSgold,fill=LSgold!35,very thick,minimum width=9mm,minimum height=6mm,font=\small] (t2) at (2.20,0) {$1.5$};
+\node[draw=LSgray,fill=white,minimum width=9mm,minimum height=6mm,font=\small] (t3) at (3.30,0) {$2.2$};
+\node[draw=LSgray,fill=white,minimum width=9mm,minimum height=6mm,font=\small] (t4) at (4.40,0) {$3$};
+\node[font=\scriptsize,text=LSteal] at (0.00,-0.55) {lo};
+\node[font=\scriptsize,text=LSteal] at (4.40,-0.75) {hi};
+\end{tikzpicture}}%
+\only<3>{\begin{tikzpicture}[scale=1.1,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-0.95) rectangle (5.0,0.4);
+\node[draw=LSgray,fill=white,minimum width=9mm,minimum height=6mm,font=\small] (t0) at (0.00,0) {$0.67$};
+\node[draw=LSgray,fill=white,minimum width=9mm,minimum height=6mm,font=\small] (t1) at (1.10,0) {$1.29$};
+\node[draw=LSgold,fill=LSgold!35,very thick,minimum width=9mm,minimum height=6mm,font=\small] (t2) at (2.20,0) {$1.5$};
+\node[draw=LSgray,fill=white,minimum width=9mm,minimum height=6mm,font=\small] (t3) at (3.30,0) {$2.2$};
+\node[draw=LSgray,fill=white,minimum width=9mm,minimum height=6mm,font=\small] (t4) at (4.40,0) {$3$};
+\node[font=\scriptsize,text=LSteal] at (0.00,-0.55) {lo};
+\node[font=\scriptsize,text=LSteal] at (4.40,-0.75) {hi};
+\end{tikzpicture}}%
+\only<4>{\begin{tikzpicture}[scale=1.1,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-0.95) rectangle (5.0,0.4);
+\node[draw=LSgold,fill=LSgold!35,very thick,minimum width=9mm,minimum height=6mm,font=\small] (t0) at (0.00,0) {$0.67$};
+\node[draw=LSgray,fill=white,minimum width=9mm,minimum height=6mm,font=\small] (t1) at (1.10,0) {$1.29$};
+\node[draw=LSgray!40,fill=LSgray!10,text=LSgray!50,minimum width=9mm,minimum height=6mm,font=\small] (t2) at (2.20,0) {$1.5$};
+\node[draw=LSgray!40,fill=LSgray!10,text=LSgray!50,minimum width=9mm,minimum height=6mm,font=\small] (t3) at (3.30,0) {$2.2$};
+\node[draw=LSgray!40,fill=LSgray!10,text=LSgray!50,minimum width=9mm,minimum height=6mm,font=\small] (t4) at (4.40,0) {$3$};
+\node[font=\scriptsize,text=LSteal] at (0.00,-0.55) {lo};
+\node[font=\scriptsize,text=LSteal] at (1.10,-0.75) {hi};
+\end{tikzpicture}}%
+\only<5>{\begin{tikzpicture}[scale=1.1,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-0.95) rectangle (5.0,0.4);
+\node[draw=LSgold,fill=LSgold!35,very thick,minimum width=9mm,minimum height=6mm,font=\small] (t0) at (0.00,0) {$0.67$};
+\node[draw=LSgray,fill=white,minimum width=9mm,minimum height=6mm,font=\small] (t1) at (1.10,0) {$1.29$};
+\node[draw=LSgray!40,fill=LSgray!10,text=LSgray!50,minimum width=9mm,minimum height=6mm,font=\small] (t2) at (2.20,0) {$1.5$};
+\node[draw=LSgray!40,fill=LSgray!10,text=LSgray!50,minimum width=9mm,minimum height=6mm,font=\small] (t3) at (3.30,0) {$2.2$};
+\node[draw=LSgray!40,fill=LSgray!10,text=LSgray!50,minimum width=9mm,minimum height=6mm,font=\small] (t4) at (4.40,0) {$3$};
+\node[font=\scriptsize,text=LSteal] at (0.00,-0.55) {lo};
+\node[font=\scriptsize,text=LSteal] at (1.10,-0.75) {hi};
+\end{tikzpicture}}%
+\only<6>{\begin{tikzpicture}[scale=1.1,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-0.95) rectangle (5.0,0.4);
+\node[draw=LSgray!40,fill=LSgray!10,text=LSgray!50,minimum width=9mm,minimum height=6mm,font=\small] (t0) at (0.00,0) {$0.67$};
+\node[draw=LSgold,fill=LSgold!35,very thick,minimum width=9mm,minimum height=6mm,font=\small] (t1) at (1.10,0) {$1.29$};
+\node[draw=LSgray!40,fill=LSgray!10,text=LSgray!50,minimum width=9mm,minimum height=6mm,font=\small] (t2) at (2.20,0) {$1.5$};
+\node[draw=LSgray!40,fill=LSgray!10,text=LSgray!50,minimum width=9mm,minimum height=6mm,font=\small] (t3) at (3.30,0) {$2.2$};
+\node[draw=LSgray!40,fill=LSgray!10,text=LSgray!50,minimum width=9mm,minimum height=6mm,font=\small] (t4) at (4.40,0) {$3$};
+\node[font=\scriptsize,text=LSteal] at (1.10,-0.55) {lo};
+\node[font=\scriptsize,text=LSteal] at (1.10,-0.75) {hi};
+\end{tikzpicture}}%
+\only<7>{\begin{tikzpicture}[scale=1.1,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-0.95) rectangle (5.0,0.4);
+\node[draw=LSgray!40,fill=LSgray!10,text=LSgray!50,minimum width=9mm,minimum height=6mm,font=\small] (t0) at (0.00,0) {$0.67$};
+\node[draw=LSgold,fill=LSgold!35,very thick,minimum width=9mm,minimum height=6mm,font=\small] (t1) at (1.10,0) {$1.29$};
+\node[draw=LSgray!40,fill=LSgray!10,text=LSgray!50,minimum width=9mm,minimum height=6mm,font=\small] (t2) at (2.20,0) {$1.5$};
+\node[draw=LSgray!40,fill=LSgray!10,text=LSgray!50,minimum width=9mm,minimum height=6mm,font=\small] (t3) at (3.30,0) {$2.2$};
+\node[draw=LSgray!40,fill=LSgray!10,text=LSgray!50,minimum width=9mm,minimum height=6mm,font=\small] (t4) at (4.40,0) {$3$};
+\node[font=\scriptsize,text=LSteal] at (1.10,-0.55) {lo};
+\node[font=\scriptsize,text=LSteal] at (1.10,-0.75) {hi};
+\end{tikzpicture}}%
+\only<8>{\begin{tikzpicture}[scale=1.1,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-0.95) rectangle (5.0,0.4);
+\node[draw=LSgray!40,fill=LSgray!10,text=LSgray!50,minimum width=9mm,minimum height=6mm,font=\small] (t0) at (0.00,0) {$0.67$};
+\node[draw=LSgray!40,fill=LSgray!10,text=LSgray!50,minimum width=9mm,minimum height=6mm,font=\small] (t1) at (1.10,0) {$1.29$};
+\node[draw=LSgreen,fill=LSgreen!25,very thick,minimum width=9mm,minimum height=6mm,font=\small] (t2) at (2.20,0) {$1.5$};
+\node[draw=LSgray!40,fill=LSgray!10,text=LSgray!50,minimum width=9mm,minimum height=6mm,font=\small] (t3) at (3.30,0) {$2.2$};
+\node[draw=LSgray!40,fill=LSgray!10,text=LSgray!50,minimum width=9mm,minimum height=6mm,font=\small] (t4) at (4.40,0) {$3$};
+\end{tikzpicture}}%
+
+\end{center}
+\begin{columns}[c]
+\column{0.36\textwidth}\centering
+\only<1>{\begin{tikzpicture}[scale=1.18,every node/.style={transform shape}]
+\path[use as bounding box] (-0.7,-2.2) rectangle (2.4,0.6);
+\node[cell,bad] (B-0-0) at (0.000,0.000) {$\text{-}$};
+\node[cell,ok] (B-0-1) at (0.850,0.000) {$0.67$};
+\node[cell,ok] (B-0-2) at (1.700,0.000) {$1.5$};
+\node[cell,ok] (B-1-0) at (0.000,-0.850) {$1.29$};
+\node[cell,ok] (B-1-1) at (0.850,-0.850) {$3$};
+\node[cell,ok] (B-1-2) at (1.700,-0.850) {$2.2$};
+\node[cell,ok] (B-2-0) at (0.000,-1.700) {$0.67$};
+\node[cell,bad] (B-2-1) at (0.850,-1.700) {$\text{-}$};
+\node[cell,ok] (B-2-2) at (1.700,-1.700) {$1.5$};
+\draw[thick] (-0.355,0.445) -- (-0.485,0.445) -- (-0.485,-2.145) -- (-0.355,-2.145);
+\draw[thick] (2.055,0.445) -- (2.185,0.445) -- (2.185,-2.145) -- (2.055,-2.145);
+\end{tikzpicture}}%
+\only<2>{\begin{tikzpicture}[scale=1.18,every node/.style={transform shape}]
+\path[use as bounding box] (-0.7,-2.2) rectangle (2.4,0.6);
+\node[cell,bad] (B-0-0) at (0.000,0.000) {$\text{-}$};
+\node[cell,ok] (B-0-1) at (0.850,0.000) {$0.67$};
+\node[cell,ok] (B-0-2) at (1.700,0.000) {$1.5$};
+\node[cell,ok] (B-1-0) at (0.000,-0.850) {$1.29$};
+\node[cell,bad] (B-1-1) at (0.850,-0.850) {$3$};
+\node[cell,bad] (B-1-2) at (1.700,-0.850) {$2.2$};
+\node[cell,ok] (B-2-0) at (0.000,-1.700) {$0.67$};
+\node[cell,bad] (B-2-1) at (0.850,-1.700) {$\text{-}$};
+\node[cell,ok] (B-2-2) at (1.700,-1.700) {$1.5$};
+\draw[thick] (-0.355,0.445) -- (-0.485,0.445) -- (-0.485,-2.145) -- (-0.355,-2.145);
+\draw[thick] (2.055,0.445) -- (2.185,0.445) -- (2.185,-2.145) -- (2.055,-2.145);
+\end{tikzpicture}}%
+\only<3>{\begin{tikzpicture}[scale=1.18,every node/.style={transform shape}]
+\path[use as bounding box] (-0.7,-2.2) rectangle (2.4,0.6);
+\node[cell,bad] (B-0-0) at (0.000,0.000) {$\text{-}$};
+\node[cell,ok,pick] (B-0-1) at (0.850,0.000) {$0.67$};
+\node[cell,ok] (B-0-2) at (1.700,0.000) {$1.5$};
+\node[cell,ok,pick] (B-1-0) at (0.000,-0.850) {$1.29$};
+\node[cell,bad] (B-1-1) at (0.850,-0.850) {$3$};
+\node[cell,bad] (B-1-2) at (1.700,-0.850) {$2.2$};
+\node[cell,ok] (B-2-0) at (0.000,-1.700) {$0.67$};
+\node[cell,bad] (B-2-1) at (0.850,-1.700) {$\text{-}$};
+\node[cell,ok,pick] (B-2-2) at (1.700,-1.700) {$1.5$};
+\draw[thick] (-0.355,0.445) -- (-0.485,0.445) -- (-0.485,-2.145) -- (-0.355,-2.145);
+\draw[thick] (2.055,0.445) -- (2.185,0.445) -- (2.185,-2.145) -- (2.055,-2.145);
+\end{tikzpicture}}%
+\only<4>{\begin{tikzpicture}[scale=1.18,every node/.style={transform shape}]
+\path[use as bounding box] (-0.7,-2.2) rectangle (2.4,0.6);
+\node[cell,bad] (B-0-0) at (0.000,0.000) {$\text{-}$};
+\node[cell,ok] (B-0-1) at (0.850,0.000) {$0.67$};
+\node[cell,bad] (B-0-2) at (1.700,0.000) {$1.5$};
+\node[cell,bad] (B-1-0) at (0.000,-0.850) {$1.29$};
+\node[cell,bad] (B-1-1) at (0.850,-0.850) {$3$};
+\node[cell,bad] (B-1-2) at (1.700,-0.850) {$2.2$};
+\node[cell,ok] (B-2-0) at (0.000,-1.700) {$0.67$};
+\node[cell,bad] (B-2-1) at (0.850,-1.700) {$\text{-}$};
+\node[cell,bad] (B-2-2) at (1.700,-1.700) {$1.5$};
+\draw[thick] (-0.355,0.445) -- (-0.485,0.445) -- (-0.485,-2.145) -- (-0.355,-2.145);
+\draw[thick] (2.055,0.445) -- (2.185,0.445) -- (2.185,-2.145) -- (2.055,-2.145);
+\end{tikzpicture}}%
+\only<5>{\begin{tikzpicture}[scale=1.18,every node/.style={transform shape}]
+\path[use as bounding box] (-0.7,-2.2) rectangle (2.4,0.6);
+\node[cell,bad] (B-0-0) at (0.000,0.000) {$\text{-}$};
+\node[cell,ok] (B-0-1) at (0.850,0.000) {$0.67$};
+\node[cell,bad] (B-0-2) at (1.700,0.000) {$1.5$};
+\node[cell,bad,hlr] (B-1-0) at (0.000,-0.850) {$1.29$};
+\node[cell,bad,hlr] (B-1-1) at (0.850,-0.850) {$3$};
+\node[cell,bad,hlr] (B-1-2) at (1.700,-0.850) {$2.2$};
+\node[cell,ok] (B-2-0) at (0.000,-1.700) {$0.67$};
+\node[cell,bad] (B-2-1) at (0.850,-1.700) {$\text{-}$};
+\node[cell,bad] (B-2-2) at (1.700,-1.700) {$1.5$};
+\draw[thick] (-0.355,0.445) -- (-0.485,0.445) -- (-0.485,-2.145) -- (-0.355,-2.145);
+\draw[thick] (2.055,0.445) -- (2.185,0.445) -- (2.185,-2.145) -- (2.055,-2.145);
+\end{tikzpicture}}%
+\only<6>{\begin{tikzpicture}[scale=1.18,every node/.style={transform shape}]
+\path[use as bounding box] (-0.7,-2.2) rectangle (2.4,0.6);
+\node[cell,bad] (B-0-0) at (0.000,0.000) {$\text{-}$};
+\node[cell,ok] (B-0-1) at (0.850,0.000) {$0.67$};
+\node[cell,bad] (B-0-2) at (1.700,0.000) {$1.5$};
+\node[cell,ok] (B-1-0) at (0.000,-0.850) {$1.29$};
+\node[cell,bad] (B-1-1) at (0.850,-0.850) {$3$};
+\node[cell,bad] (B-1-2) at (1.700,-0.850) {$2.2$};
+\node[cell,ok] (B-2-0) at (0.000,-1.700) {$0.67$};
+\node[cell,bad] (B-2-1) at (0.850,-1.700) {$\text{-}$};
+\node[cell,bad] (B-2-2) at (1.700,-1.700) {$1.5$};
+\draw[thick] (-0.355,0.445) -- (-0.485,0.445) -- (-0.485,-2.145) -- (-0.355,-2.145);
+\draw[thick] (2.055,0.445) -- (2.185,0.445) -- (2.185,-2.145) -- (2.055,-2.145);
+\end{tikzpicture}}%
+\only<7>{\begin{tikzpicture}[scale=1.18,every node/.style={transform shape}]
+\path[use as bounding box] (-0.7,-2.2) rectangle (2.4,0.6);
+\node[cell,bad] (B-0-0) at (0.000,0.000) {$\text{-}$};
+\node[cell,ok] (B-0-1) at (0.850,0.000) {$0.67$};
+\node[cell,bad] (B-0-2) at (1.700,0.000) {$1.5$};
+\node[cell,ok,pick] (B-1-0) at (0.000,-0.850) {$1.29$};
+\node[cell,bad] (B-1-1) at (0.850,-0.850) {$3$};
+\node[cell,bad] (B-1-2) at (1.700,-0.850) {$2.2$};
+\node[cell,ok,hlr] (B-2-0) at (0.000,-1.700) {$0.67$};
+\node[cell,bad,hlr] (B-2-1) at (0.850,-1.700) {$\text{-}$};
+\node[cell,bad,hlr] (B-2-2) at (1.700,-1.700) {$1.5$};
+\draw[thick] (-0.355,0.445) -- (-0.485,0.445) -- (-0.485,-2.145) -- (-0.355,-2.145);
+\draw[thick] (2.055,0.445) -- (2.185,0.445) -- (2.185,-2.145) -- (2.055,-2.145);
+\end{tikzpicture}}%
+\only<8>{\begin{tikzpicture}[scale=1.18,every node/.style={transform shape}]
+\path[use as bounding box] (-0.7,-2.2) rectangle (2.4,0.6);
+\node[cell,bad] (B-0-0) at (0.000,0.000) {$\text{-}$};
+\node[cell,ok,pick] (B-0-1) at (0.850,0.000) {$0.67$};
+\node[cell,ok] (B-0-2) at (1.700,0.000) {$1.5$};
+\node[cell,ok,pick] (B-1-0) at (0.000,-0.850) {$1.29$};
+\node[cell,bad] (B-1-1) at (0.850,-0.850) {$3$};
+\node[cell,bad] (B-1-2) at (1.700,-0.850) {$2.2$};
+\node[cell,ok] (B-2-0) at (0.000,-1.700) {$0.67$};
+\node[cell,bad] (B-2-1) at (0.850,-1.700) {$\text{-}$};
+\node[cell,ok,pick] (B-2-2) at (1.700,-1.700) {$1.5$};
+\draw[thick] (-0.355,0.445) -- (-0.485,0.445) -- (-0.485,-2.145) -- (-0.355,-2.145);
+\draw[thick] (2.055,0.445) -- (2.185,0.445) -- (2.185,-2.145) -- (2.055,-2.145);
+\end{tikzpicture}}%
+
+\column{0.62\textwidth}
+\begin{overlayarea}{\linewidth}{4.2cm}
+\only<1>{\textbf{ধাপ ২: সম্ভাব্য threshold-গুলো সাজাই।} $R$-এর আলাদা আলাদা মানগুলো ছোট থেকে বড়: $0.67, 1.29, 1.5, 2.2, 3$।\par\vspace{0.1cm} উত্তর (সেরা worst ratio) এদের কোনো একটা হবেই। binary search দিয়ে খুঁজব: lo $=$ প্রথম, hi $=$ শেষ।}
+\only<2>{\textbf{প্রশ্ন ১: $t = 1.5$।} শুধু $R \le 1.5$ ঘরগুলো ব্যবহার করা যাবে (নীলচে)। বাকিগুলো নিষিদ্ধ (ধূসর)।\par\vspace{0.1cm} এগুলো দিয়ে কি সব row-কে আলাদা column দেওয়া যায়?}
+\only<3>{row 2-এর একমাত্র অনুমোদিত ঘর col 1 $\rightarrow$ নিল।\par row 3-এর col 1 দখল, তাই col 3 নিল।\par row 1 নিল col 2।\par\vspace{0.1cm} \gr{পারা গেল! (feasible)} তাই উত্তর $\le 1.5$। এবার আরও ছোট খুঁজি: hi সরে বামে।}
+\only<4>{\textbf{প্রশ্ন ২: $t = 0.67$।} অনুমোদিত শুধু $(1,2)$ আর $(3,1)$।}
+\only<5>{row 2-এর একটাও অনুমোদিত ঘর নেই (লাল)। \rd{পারা যাবে না (infeasible)।}\par\vspace{0.1cm} তাই উত্তর $0.67$-এর বেশি। lo সরে ডানে।}
+\only<6>{\textbf{প্রশ্ন ৩: $t = 1.29$।} অনুমোদিত: $(1,2)$, $(2,1)$, $(3,1)$।}
+\only<7>{row 2 নিল col 1। কিন্তু row 3-এর একমাত্র অনুমোদিত ঘরও col 1-এ — দখল হয়ে গেছে। \rd{infeasible।}\par\vspace{0.1cm} lo সরে ডানে, এখন lo $>$ hi। খোঁজা শেষ।}
+\only<8>{\gr{উত্তর: $t^* = 1.5$।} শেষ যে threshold-এ matching পাওয়া গিয়েছিল, সেটাই সর্বনিম্ন সম্ভাব্য worst ratio।\par\vspace{0.1cm} matching: row1$\to$col2, row2$\to$col1, row3$\to$col3 — এটাই অপশন ক। মাত্র 3টা প্রশ্নে পেলাম (5টা threshold-এর মধ্যে)।}
+\end{overlayarea}
+\end{columns}
+\end{frame}
+
+
+\begin{frame}{৮. "পারা যায় কি না" — computer কীভাবে বোঝে?}
+\begin{columns}[c]
+\column{0.3\textwidth}\centering
+\only<1-2>{{\small $t = 1.5$}\par\begin{tikzpicture}[scale=1.18,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-2.1) rectangle (2.2,0.6);
+\node[cell,bad] (z-0-0) at (0.000,0.000) {$1$};
+\node[cell,ok,pick] (z-0-1) at (0.800,0.000) {$0$};
+\node[cell,ok] (z-0-2) at (1.600,0.000) {$0$};
+\node[cell,ok,pick] (z-1-0) at (0.000,-0.800) {$0$};
+\node[cell,bad] (z-1-1) at (0.800,-0.800) {$1$};
+\node[cell,bad] (z-1-2) at (1.600,-0.800) {$1$};
+\node[cell,ok] (z-2-0) at (0.000,-1.600) {$0$};
+\node[cell,bad] (z-2-1) at (0.800,-1.600) {$1$};
+\node[cell,ok,pick] (z-2-2) at (1.600,-1.600) {$0$};
+\draw[thick] (-0.330,0.420) -- (-0.460,0.420) -- (-0.460,-2.020) -- (-0.330,-2.020);
+\draw[thick] (1.930,0.420) -- (2.060,0.420) -- (2.060,-2.020) -- (1.930,-2.020);
+\end{tikzpicture}\par{\small মোট $= 0$ \cmark}}%
+\only<3->{{\small $t = 1.29$}\par\begin{tikzpicture}[scale=1.18,every node/.style={transform shape}]
+\path[use as bounding box] (-0.6,-2.1) rectangle (2.2,0.6);
+\node[cell,bad] (w-0-0) at (0.000,0.000) {$1$};
+\node[cell,ok,pickm] (w-0-1) at (0.800,0.000) {$0$};
+\node[cell,bad] (w-0-2) at (1.600,0.000) {$1$};
+\node[cell,ok,pickm] (w-1-0) at (0.000,-0.800) {$0$};
+\node[cell,bad] (w-1-1) at (0.800,-0.800) {$1$};
+\node[cell,bad] (w-1-2) at (1.600,-0.800) {$1$};
+\node[cell,ok] (w-2-0) at (0.000,-1.600) {$0$};
+\node[cell,bad] (w-2-1) at (0.800,-1.600) {$1$};
+\node[cell,bad,pickm] (w-2-2) at (1.600,-1.600) {$1$};
+\draw[thick] (-0.330,0.420) -- (-0.460,0.420) -- (-0.460,-2.020) -- (-0.330,-2.020);
+\draw[thick] (1.930,0.420) -- (2.060,0.420) -- (2.060,-2.020) -- (1.930,-2.020);
+\end{tikzpicture}\par{\small মোট $= 1$ \xmark}}
+\column{0.68\textwidth}
+\begin{overlayarea}{\linewidth}{5.2cm}
+\only<1>{অনুমোদিত ঘরে cost $0$, নিষিদ্ধ ঘরে cost $1$ বসাই। তারপর সেই একই \texttt{linear\_sum\_assignment} চালাই।}
+\only<2>{সেরা assignment-এর মোট cost যদি $0$ হয় $\Rightarrow$ সবাই অনুমোদিত ঘর পেয়েছে $\Rightarrow$ \gr{feasible}।}
+\only<3>{$t = 1.29$-এ সেরা চেষ্টাতেও একটা row-কে নিষিদ্ধ ঘর নিতে হয় (মোট $1$) $\Rightarrow$ \rd{infeasible}।}
+\only<4>{\textbf{কেন এভাবে?} প্রথমে scipy-র তৈরি matching routine ব্যবহার করেছিলাম। বাস্তব matrix-এ সেগুলো \rd{চারবার আটকে গিয়েছিল (hang)}। dense assignment দিয়ে বদলানোর পর সমস্যা চলে যায় — পরে এর গল্প।\par\vspace{0.15cm}
+{\small code-এ আরেকটা বুদ্ধি: MC64-এর worst ratio (এখানে 2.2) একটা উপরের সীমা, তাই তার বেশি threshold আগেই বাদ।}}
+\end{overlayarea}
+\end{columns}
+\end{frame}
+
+
+\begin{frame}{৮. ধাপ ৩: matching থেকে row সাজানো}
+\begin{columns}[c]
+\column{0.48\textwidth}\centering
+\only<1>{\begin{tikzpicture}[scale=1.18,every node/.style={transform shape}]
+\path[use as bounding box] (-1.4,-2.2) rectangle (4.4,0.6);
+\node[cell,zero] (x-0-0) at (0.000,0.000) {$0$};
+\node[cell,pick] (x-0-1) at (0.800,0.000) {$3$};
+\node[cell,] (x-0-2) at (1.600,0.000) {$2$};
+\node[cell,pick] (x-1-0) at (0.000,-0.800) {$7$};
+\node[cell,diagc,] (x-1-1) at (0.800,-0.800) {$4$};
+\node[cell,] (x-1-2) at (1.600,-0.800) {$5$};
+\node[cell,] (x-2-0) at (0.000,-1.600) {$6$};
+\node[cell,] (x-2-1) at (0.800,-1.600) {$0$};
+\node[cell,diagc,pick] (x-2-2) at (1.600,-1.600) {$4$};
+\node[cell,] (x-0-b) at (2.640,0.000) {$5$};
+\node[cell,] (x-1-b) at (2.640,-0.800) {$16$};
+\node[cell,] (x-2-b) at (2.640,-1.600) {$10$};
+\draw[LSgray,thick,densely dotted] (2.150,0.420) -- (2.150,-2.020);
+\draw[thick] (-0.330,0.420) -- (-0.460,0.420) -- (-0.460,-2.020) -- (-0.330,-2.020);
+\draw[thick] (2.970,0.420) -- (3.100,0.420) -- (3.100,-2.020) -- (2.970,-2.020);
+\node[tag,tagA] at (-0.880,0.000) {r1};
+\node[tag,tagB] at (-0.880,-0.800) {r2};
+\node[tag,tagC] at (-0.880,-1.600) {r3};
+\end{tikzpicture}}%
+\only<2>{\begin{tikzpicture}[scale=1.18,every node/.style={transform shape}]
+\path[use as bounding box] (-1.4,-2.2) rectangle (4.4,0.6);
+\node[cell,zero] (x-0-0) at (0.000,0.000) {$0$};
+\node[cell,hl] (x-0-1) at (0.800,0.000) {$3$};
+\node[cell,hl] (x-0-2) at (1.600,0.000) {$2$};
+\node[cell,hl] (x-1-0) at (0.000,-0.800) {$7$};
+\node[cell,diagc,hl] (x-1-1) at (0.800,-0.800) {$4$};
+\node[cell,hl] (x-1-2) at (1.600,-0.800) {$5$};
+\node[cell,] (x-2-0) at (0.000,-1.600) {$6$};
+\node[cell,] (x-2-1) at (0.800,-1.600) {$0$};
+\node[cell,diagc,] (x-2-2) at (1.600,-1.600) {$4$};
+\node[cell,hl] (x-0-b) at (2.640,0.000) {$5$};
+\node[cell,hl] (x-1-b) at (2.640,-0.800) {$16$};
+\node[cell,] (x-2-b) at (2.640,-1.600) {$10$};
+\draw[LSgray,thick,densely dotted] (2.150,0.420) -- (2.150,-2.020);
+\draw[thick] (-0.330,0.420) -- (-0.460,0.420) -- (-0.460,-2.020) -- (-0.330,-2.020);
+\draw[thick] (2.970,0.420) -- (3.100,0.420) -- (3.100,-2.020) -- (2.970,-2.020);
+\node[tag,tagA] at (-0.880,0.000) {r1};
+\node[tag,tagB] at (-0.880,-0.800) {r2};
+\node[tag,tagC] at (-0.880,-1.600) {r3};
+\draw[-{Stealth[length=2.2mm]},LSred,very thick] (3.350,0.000) to[bend left=55] (3.350,-0.800);
+\draw[-{Stealth[length=2.2mm]},LSred,very thick] (3.400,-0.800) to[bend left=55] (3.400,0.000);
+\end{tikzpicture}}%
+\only<3->{\begin{tikzpicture}[scale=1.18,every node/.style={transform shape}]
+\path[use as bounding box] (-1.4,-2.2) rectangle (4.4,0.6);
+\node[cell,dg] (x-0-0) at (0.000,0.000) {$7$};
+\node[cell,] (x-0-1) at (0.800,0.000) {$4$};
+\node[cell,] (x-0-2) at (1.600,0.000) {$5$};
+\node[cell,] (x-1-0) at (0.000,-0.800) {$0$};
+\node[cell,dg] (x-1-1) at (0.800,-0.800) {$3$};
+\node[cell,] (x-1-2) at (1.600,-0.800) {$2$};
+\node[cell,] (x-2-0) at (0.000,-1.600) {$6$};
+\node[cell,] (x-2-1) at (0.800,-1.600) {$0$};
+\node[cell,dg] (x-2-2) at (1.600,-1.600) {$4$};
+\node[cell,] (x-0-b) at (2.640,0.000) {$16$};
+\node[cell,] (x-1-b) at (2.640,-0.800) {$5$};
+\node[cell,] (x-2-b) at (2.640,-1.600) {$10$};
+\draw[LSgray,thick,densely dotted] (2.150,0.420) -- (2.150,-2.020);
+\draw[thick] (-0.330,0.420) -- (-0.460,0.420) -- (-0.460,-2.020) -- (-0.330,-2.020);
+\draw[thick] (2.970,0.420) -- (3.100,0.420) -- (3.100,-2.020) -- (2.970,-2.020);
+\node[tag,tagB] at (-0.880,0.000) {r2};
+\node[tag,tagA] at (-0.880,-0.800) {r1};
+\node[tag,tagC] at (-0.880,-1.600) {r3};
+\end{tikzpicture}}
+\column{0.5\textwidth}
+\begin{overlayarea}{\linewidth}{5cm}
+\only<1>{binary search-এর matching (বৃত্ত): r1$\to$c2, r2$\to$c1, r3$\to$c3।\par\vspace{0.1cm}
+নিয়ম মনে আছে? row যে column পায়, সেই নম্বর অবস্থানে যায়।}
+\only<2>{r1 যাবে অবস্থান 2-এ, r2 যাবে অবস্থান 1-এ, r3 নিজের জায়গায়। মাত্র একটা swap।}
+\only<3>{নতুন matrix:\; diagonal $7, 3, 4$ \cmark\par\vspace{0.1cm}
+ratio: $\frac{9}{7} = 1.29$,\; $\frac{2}{3} = 0.67$,\; $\frac{6}{4} = \mathbf{1.5}$\par\vspace{0.1cm}
+worst ratio $= 1.5$ — binary search যা বলেছিল, ঠিক তাই।}
+\only<4>{MC64-এর ক্রমে worst ratio ছিল $2.2$, এখানে $1.5$।\par\vspace{0.1cm}
+\bn{এখন আসল পরীক্ষা: Gauss-Seidel।}}
+\end{overlayarea}
+\end{columns}
+\end{frame}
+
+
+\begin{frame}{৮. Gauss-Seidel: MC64-এর ক্রম বনাম bottleneck-এর ক্রম}
+\begin{columns}[c]
+\column{0.55\textwidth}\centering
+\begin{tikzpicture}[scale=1.25]
+\path[use as bounding box] (-0.7,-4.0) rectangle (5.6,1.1);
+\draw[->,LSgray] (0,-8.5*0.42) -- (0,1.2*0.42) node[above,font=\scriptsize] {ভুল (log)};
+\draw[->,LSgray] (0,-8.5*0.42) -- (4.9,-8.5*0.42) node[right,font=\scriptsize] {ধাপ};
+\node[font=\tiny,text=LSgray,left] at (0,0.420) {$10^{1}$};
+\draw[LSgray!25] (0,0.420) -- (4.8,0.420);
+\node[font=\tiny,text=LSgray,left] at (0,0.000) {$10^{0}$};
+\draw[LSgray!25] (0,0.000) -- (4.8,0.000);
+\node[font=\tiny,text=LSgray,left] at (0,-0.840) {$10^{-2}$};
+\draw[LSgray!25] (0,-0.840) -- (4.8,-0.840);
+\node[font=\tiny,text=LSgray,left] at (0,-1.680) {$10^{-4}$};
+\draw[LSgray!25] (0,-1.680) -- (4.8,-1.680);
+\node[font=\tiny,text=LSgray,left] at (0,-2.520) {$10^{-6}$};
+\draw[LSgray!25] (0,-2.520) -- (4.8,-2.520);
+\node[font=\tiny,text=LSgray,left] at (0,-3.360) {$10^{-8}$};
+\draw[LSgray!25] (0,-3.360) -- (4.8,-3.360);
+\node[font=\tiny,text=LSgray,below] at (0.750,-8.5*0.42) {10};
+\node[font=\tiny,text=LSgray,below] at (1.500,-8.5*0.42) {20};
+\node[font=\tiny,text=LSgray,below] at (2.250,-8.5*0.42) {30};
+\node[font=\tiny,text=LSgray,below] at (3.000,-8.5*0.42) {40};
+\node[font=\tiny,text=LSgray,below] at (3.750,-8.5*0.42) {50};
+\node[font=\tiny,text=LSgray,below] at (4.500,-8.5*0.42) {60};
+\draw[LSred,dashed] (0,0) -- (4.8,0);
+\draw[LSgreen,dashed] (0,-8*0.42) -- (4.8,-8*0.42) node[right,font=\tiny,text=LSgreen] {$10^{-8}$};
+\only<2->{\draw[LSpurple,very thick] (0.075,-0.408) -- (0.150,-0.338) -- (0.225,-0.268) -- (0.300,-0.198) -- (0.375,-0.128) -- (0.450,-0.058) -- (0.525,0.011) -- (0.600,0.081) -- (0.675,0.151) -- (0.750,0.221) -- (0.825,0.291) -- (0.900,0.361);
+\node[font=\scriptsize,text=LSpurple,right] at (0.900,0.361) {MC64};}
+\only<3->{\draw[LSteal,very thick] (0.075,-0.357) -- (0.150,-0.259) -- (0.225,-0.275) -- (0.300,-0.399) -- (0.375,-0.562) -- (0.450,-0.463) -- (0.525,-0.480) -- (0.600,-0.601) -- (0.675,-0.766) -- (0.750,-0.666) -- (0.825,-0.680) -- (0.900,-0.807) -- (0.975,-0.966) -- (1.050,-0.881) -- (1.125,-0.881) -- (1.200,-1.007) -- (1.275,-1.134) -- (1.350,-1.060) -- (1.425,-1.060) -- (1.500,-1.260) -- (1.575,-1.385) -- (1.650,-1.285) -- (1.725,-1.296) -- (1.800,-1.413) -- (1.875,-1.590) -- (1.950,-1.490) -- (2.025,-1.500) -- (2.100,-1.616) -- (2.175,-1.795) -- (2.250,-1.695) -- (2.325,-1.704) -- (2.400,-1.818) -- (2.475,-2.000) -- (2.550,-1.901) -- (2.625,-1.908) -- (2.700,-2.021) -- (2.775,-2.205) -- (2.850,-2.106) -- (2.925,-2.112) -- (3.000,-2.224) -- (3.075,-2.410) -- (3.150,-2.311) -- (3.225,-2.316) -- (3.300,-2.426) -- (3.375,-2.615) -- (3.450,-2.516) -- (3.525,-2.520) -- (3.600,-2.629) -- (3.675,-2.819) -- (3.750,-2.722) -- (3.825,-2.724) -- (3.900,-2.832) -- (3.975,-3.024) -- (4.050,-2.928) -- (4.125,-2.928) -- (4.200,-3.035) -- (4.275,-3.228) -- (4.350,-3.133) -- (4.425,-3.133) -- (4.500,-3.238) -- (4.575,-3.433) -- (4.650,-3.338);
+\node[font=\scriptsize,text=LSteal,below] at (4.650,-3.338) {bottleneck};}
+\end{tikzpicture}
+\column{0.43\textwidth}
+\begin{overlayarea}{\linewidth}{5.2cm}
+\only<1>{একই সিস্টেম, একই উত্তর $x = (1,1,1)$, একই Gauss-Seidel। পার্থক্য শুধু row-এর ক্রমে।}
+\only<2>{\textcolor{LSpurple}{\textbf{MC64-এর ক্রম:}} ভুল সোজা উপরে উঠে যায়। $\rho(T_{GS}) = 1.467$ — diverge \xmark}
+\only<3>{\textcolor{LSteal}{\textbf{Bottleneck-এর ক্রম:}} ঢেউ খেলে খেলে নামে, আর \textbf{62 ধাপে} $10^{-8}$-এর নিচে \cmark\; $\rho(T_{GS}) = 0.756$।\par\vspace{0.1cm}
+{\small ঢেউটা আসে কারণ এখানে eigenvalue জটিল সংখ্যা ($0.54 \pm 0.53i$)।}}
+\only<4>{\begin{block}{সৎ কথা}
+Jacobi দুই ক্রমেই diverge করে ($\rho_J = 1.21$ আর $1.24$)। worst ratio $1.5$ গ্যারান্টি দেয় না — কিন্তু Gauss-Seidel-এর ভাগ্য বদলে দিয়েছে।
+\end{block}}
+\end{overlayarea}
+\end{columns}
+\end{frame}
+
+
+\begin{frame}{৯. বাস্তবে: একা bottleneck না — চারজন প্রার্থী, একজন বিচারক}
+\begin{overlayarea}{\textwidth}{2.2cm}
+\only<1>{কোনো একটা objective সবসময় জেতে না:\par
+\texttt{odepa400}: MC64-এর ক্রমে $\rho_{GS} = 1.0001$, min-sum $1.265$, bottleneck \gr{$0.495$}।\par
+\texttt{d\_ss}: উল্টো — bottleneck \rd{$29.6$}, MC64 $1.83$।}
+\only<2->{তাই \texttt{select\_diagonal(objective="best")} চারটা ক্রমই বানায়, প্রতিটার $\rho(T_{GS})$ আন্দাজ করে, আর সবচেয়ে ছোটটা রাখে। আমাদের 3$\times$3-এ:}
+\end{overlayarea}
+\begin{center}\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{llll}
+\toprule প্রার্থী & worst ratio & আন্দাজি $\rho_{GS}$ & মন্তব্য\\\midrule
+\uncover<3->{none (যেমন আছে)} & \uncover<3->{$\infty$} & \uncover<3->{—} & \uncover<3->{diagonal-এ শূন্য, বাতিল}\\
+\uncover<4->{MC64} & \uncover<4->{$2.2$} & \uncover<4->{$1.467$} & \uncover<4->{}\\
+\uncover<5->{min-sum} & \uncover<5->{$2.2$} & \uncover<5->{$1.467$} & \uncover<5->{MC64-এর মতোই (স্বাভাবিক!)}\\
+\uncover<6->{bottleneck} & \uncover<6->{$1.5$} & \uncover<6->{$1.250$} & \uncover<6->{সবচেয়ে ছোট $\Rightarrow$ \textbf{বিজয়ী}}\\
+\bottomrule
+\end{tabular}\end{center}
+\only<7>{\small "none" নিজেও একজন প্রার্থী। তাই selector কখনো আসল অবস্থার চেয়ে খারাপ ফল দিতে পারে না — এজন্যই \textbf{0টা system হারায়নি}।}
+\only<8>{\small খেয়াল করো: bottleneck-এর আসল $\rho = 0.756$, অথচ আন্দাজ $1.250$। আন্দাজটা মোটা দাগের — কিন্তু \textbf{ক্রম} ঠিক থাকলেই চলে। পরের পাতায় কেন।}
+\end{frame}
+
+
+\begin{frame}{৯. Power iteration: $\rho$ আন্দাজ করার সস্তা উপায়}
+\begin{columns}[T]
+\column{0.42\textwidth}
+\textbf{পদ্ধতি:} একটা random vector $v$ নাও। বারবার:\par
+\[ w = T v,\qquad \text{আন্দাজ} = \|w\|,\qquad v = w/\|w\| \]
+\uncover<2->{সবচেয়ে বড় eigenvalue-ওয়ালা দিকটা প্রতি ধাপে বাকিদের চেয়ে দ্রুত বড় হয়। তাই $\|w\|$ ধীরে ধীরে $\rho$-এর কাছে যায়।\par\vspace{0.1cm}
+পুরো eigenvalue হিসাবের চেয়ে অনেক সস্তা। code-এ 40 ধাপ।}
+\column{0.56\textwidth}
+\renewcommand{\arraystretch}{1.15}\small
+\uncover<3->{\begin{tabular}{rcc}
+\toprule ধাপ & \textcolor{LSpurple}{MC64} & \textcolor{LSteal}{bottleneck}\\\midrule
+1 & 1.677 & 1.217\\
+2 & 1.467 & 0.598\\
+3 & 1.467 & 0.374\\
+4 & 1.467 & 1.397\\
+5 & 1.467 & 1.045\\
+$\vdots$ & $\vdots$ & $\vdots$\\
+40 & \textbf{1.467} & \textbf{1.250}\\\midrule
+আসল $\rho$ & 1.467 & 0.756\\\bottomrule
+\end{tabular}}
+\end{columns}
+\vspace{0.15cm}
+\only<4>{\small MC64-এর $T$-এর একটাই বড় eigenvalue, তাই আন্দাজ 2 ধাপেই ঠিক। bottleneck-এর দুইটা সমান মাপের জটিল eigenvalue — আন্দাজ দোলে, থিতু হয় না।}
+\only<5>{\small তবু $1.250 < 1.467$, তাই বিচারক ঠিক প্রার্থীকে বেছেছে। বাস্তবে এই মোটা আন্দাজ গোটা corpus-এ \rd{2টা rescue হারিয়েছে} — report-এ সেটা লেখা আছে।}
+\end{frame}
+
+
+\begin{frame}{১০. Engineering-এর গল্প: চারবার আটকে যাওয়া}
+\begin{columns}[c]
+\column{0.56\textwidth}
+\includegraphics[width=\linewidth]{19_hang_fixes.png}
+\column{0.42\textwidth}
+\begin{overlayarea}{\linewidth}{5.4cm}
+\only<1>{প্রথম version-এ matching-এর জন্য scipy-র দুইটা তৈরি routine ছিল। বাস্তব matrix-এ:}
+\only<2>{\small
+\begin{itemize}
+\item \texttt{nnc261}: 240 সেকেন্ডেও শেষ হয়নি
+\item \texttt{west0067} (মাত্র 67 row): আটকে গেল
+\item \texttt{bcsstk19}: এক call-এ 7.2 সেকেন্ড, দরকার ~10টা
+\item \texttt{rw5151}: size cap-এর ভুলে আবার পুরনো পথে
+\end{itemize}}
+\only<3>{\textbf{সমাধান:} dense assignment (\texttt{linear\_sum\_assignment})। এক জায়গায় 1,600 গুণ দ্রুত।\par\vspace{0.15cm}
+\textbf{শিক্ষা:} hang Python-এর ভেতর থেকে থামানো যায় না। তাই cloud-এ পাঠানোর আগে \texttt{preflight\_reordering.py} সব 930টা matrix local-এ চালায়: \gr{66.5 মিনিট, 0টা hang।}}
+\end{overlayarea}
+\end{columns}
+\end{frame}
+
+
+\begin{frame}{১১. পুরো corpus-এ ফলাফল: কে কতটা আনল}
+\begin{columns}[c]
+\column{0.55\textwidth}\centering
+\only<1>{\begin{tikzpicture}[scale=1.0,every node/.style={transform shape}]
+\path[use as bounding box] (-0.2,-0.6) rectangle (7.4,4.4);
+\draw[LSgray] (0,0) -- (7.2,0);
+\fill[LSgray!70] (0.4,0) rectangle (1.9,2.377);
+\node[above,font=\small\bfseries] at (1.15,2.377) {317};
+\node[below,font=\scriptsize] at (1.15,0) {যেমন আছে};
+\end{tikzpicture}}%
+\only<2>{\begin{tikzpicture}[scale=1.0,every node/.style={transform shape}]
+\path[use as bounding box] (-0.2,-0.6) rectangle (7.4,4.4);
+\draw[LSgray] (0,0) -- (7.2,0);
+\fill[LSgray!70] (0.4,0) rectangle (1.9,2.377);
+\node[above,font=\small\bfseries] at (1.15,2.377) {317};
+\node[below,font=\scriptsize] at (1.15,0) {যেমন আছে};
+\draw[LSgray,dashed] (1.9,2.377) -- (2.8,2.377);
+\fill[LSgold!85] (2.8,2.377) rectangle (4.3,3.855);
+\node[font=\small\bfseries,text=white] at (3.55,3.112) {+197};
+\node[above,font=\small\bfseries] at (3.55,3.855) {514};
+\node[below,font=\scriptsize] at (3.55,0) {+ MC64};
+\end{tikzpicture}}%
+\only<3-4>{\begin{tikzpicture}[scale=1.0,every node/.style={transform shape}]
+\path[use as bounding box] (-0.2,-0.6) rectangle (7.4,4.4);
+\draw[LSgray] (0,0) -- (7.2,0);
+\fill[LSgray!70] (0.4,0) rectangle (1.9,2.377);
+\node[above,font=\small\bfseries] at (1.15,2.377) {317};
+\node[below,font=\scriptsize] at (1.15,0) {যেমন আছে};
+\draw[LSgray,dashed] (1.9,2.377) -- (2.8,2.377);
+\fill[LSgold!85] (2.8,2.377) rectangle (4.3,3.855);
+\node[font=\small\bfseries,text=white] at (3.55,3.112) {+197};
+\node[above,font=\small\bfseries] at (3.55,3.855) {514};
+\node[below,font=\scriptsize] at (3.55,0) {+ MC64};
+\draw[LSgray,dashed] (4.3,3.855) -- (5.2,3.855);
+\fill[LSblue] (5.2,3.855) rectangle (6.7,3.930);
+\node[above,font=\small\bfseries,text=LSblue] at (5.95,3.930) {516 (+2)};
+\node[below,font=\scriptsize] at (5.95,0) {+ bottleneck (selector)};
+\end{tikzpicture}}%
+\only<5>{\includegraphics[width=\linewidth]{20_incremental_gains.png}}
+\column{0.43\textwidth}
+\begin{overlayarea}{\linewidth}{5.4cm}
+\only<1>{Jacobi + Gauss-Seidel + SOR, 927টা matrix $\Rightarrow$ মোট $927 \times 3 = 2{,}781$টা চেষ্টা।\par\vspace{0.1cm}
+কোনো reordering ছাড়া সফল: \textbf{317} (76 + 122 + 119)।}
+\only<2>{\textbf{MC64 যোগ করলে: 514।} +197টা!\par\vspace{0.1cm}
+এর প্রায় সবটাই "শূন্য সরানো"-র ফল — আগে যেগুলো চালানোই যেত না।}
+\only<3>{\textbf{Bottleneck-সহ selector: 516।} আমাদের objective-এর নিজের নিট অবদান \textbf{+2}।}
+\only<4>{\small মোট 199টা উদ্ধার, 0টা হারানো। ভেঙে দেখলে:\par
+\begin{itemize}
+\item 195টা: MC64 আর bottleneck দুজনেই উদ্ধার করে
+\item 4টা: শুধু bottleneck (যেমন \texttt{iprob})
+\item 2টা: শুধু MC64
+\end{itemize}
+\bn{reordering-এর আইডিয়াটাই বড় লাভ; objective-এর পছন্দ ছোট লাভ।}}
+\only<5>{project-এর আসল figure (\texttt{20\_incremental\_gains.png})।}
+\end{overlayarea}
+\end{columns}
+\end{frame}
+
+
+\begin{frame}{১১. method ধরে ধরে: 55–70\% বেশি system solve}
+\begin{columns}[c]
+\column{0.58\textwidth}
+\includegraphics[width=\linewidth]{01_pipeline_scoreboard.png}
+\column{0.4\textwidth}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{lrrr}
+\toprule & আগে & পরে & \\\midrule
+\uncover<2->{Jacobi} & \uncover<2->{76} & \uncover<2->{124} & \uncover<2->{\gr{+63\%}}\\
+\uncover<3->{Gauss-Seidel} & \uncover<3->{122} & \uncover<3->{208} & \uncover<3->{\gr{+70\%}}\\
+\uncover<4->{SOR} & \uncover<4->{119} & \uncover<4->{184} & \uncover<4->{\gr{+55\%}}\\
+\bottomrule
+\end{tabular}\par\vspace{0.3cm}
+\uncover<5->{\small solver-এর code-এ কোনো পরিবর্তন নেই। শুধু solver-এর সামনে diagonal বাছাই।}
+\end{columns}
+\end{frame}
+
+
+\begin{frame}{১১. Bottleneck বনাম MC64, সরাসরি মুখোমুখি}
+\begin{columns}[c]
+\column{0.6\textwidth}
+\includegraphics[width=\linewidth]{03_dominance.png}
+\column{0.38\textwidth}
+\begin{overlayarea}{\linewidth}{5.4cm}
+\only<1>{প্রতিটা বিন্দু একটা matrix। x $=$ MC64-এর worst ratio, y $=$ bottleneck-এর worst ratio।}
+\only<2>{873টা matrix-এ (যেখানে দুজনেই finite ratio দেয়):\par\vspace{0.1cm}
+\gr{bottleneck ভালো: 367}\par
+MC64 ভালো: \textbf{0}\par
+সমান: 506}
+\only<3>{কোনো বিন্দু diagonal রেখার উপরে নেই। যে জিনিসটা কমানোর জন্য bottleneck বানানো, সেখানে সে \textbf{একবারও হারে না}।\par\vspace{0.1cm}
+গড়ে ratio প্রায় 1.55 গুণ ভালো।}
+\only<4>{\begin{alertblock}{তাহলে ধাঁধা}
+367–0 জয়, অথচ solve বাড়ল মাত্র +2। কেন?
+\end{alertblock}}
+\end{overlayarea}
+\end{columns}
+\end{frame}
+
+
+\begin{frame}{১১. ধাঁধার উত্তর: threshold effect}
+\begin{center}
+\begin{tikzpicture}[scale=1.3]
+\path[use as bounding box] (-1.2,-0.7) rectangle (7.6,2.1);
+\draw[->,thick,LSgray] (0,0) -- (6.4,0) node[right,font=\scriptsize] {worst ratio (log)};
+\draw[LSgray] (0.60,-0.08) -- (0.60,0.08); \node[below,font=\tiny,text=LSgray] at (0.60,-0.08) {0.5};
+\draw[LSgray] (1.20,-0.08) -- (1.20,0.08); \node[below,font=\tiny,text=LSgray] at (1.20,-0.08) {1};
+\draw[LSgray] (3.20,-0.08) -- (3.20,0.08); \node[below,font=\tiny,text=LSgray] at (3.20,-0.08) {10};
+\draw[LSgray] (5.20,-0.08) -- (5.20,0.08); \node[below,font=\tiny,text=LSgray] at (5.20,-0.08) {100};
+\fill[LSgreen!12] (0,-0.6) rectangle (1.20,1.6);
+\draw[LSred,very thick] (1.20,-0.6) -- (1.20,1.7) node[above,font=\scriptsize,text=LSred] {ratio = 1};
+\node[font=\scriptsize,text=LSgreen] at (0.60,1.35) {গ্যারান্টি এলাকা};
+\only<2->{\fill[LSpurple] (0.29,0.9) circle (2.2pt);
+\fill[LSpurple] (0.68,0.9) circle (2.2pt);
+\fill[LSpurple] (1.01,0.9) circle (2.2pt);
+\fill[LSpurple] (1.71,0.9) circle (2.2pt);
+\fill[LSpurple] (2.03,0.9) circle (2.2pt);
+\fill[LSpurple] (2.40,0.9) circle (2.2pt);
+\fill[LSpurple] (2.89,0.9) circle (2.2pt);
+\fill[LSpurple] (3.55,0.9) circle (2.2pt);
+\fill[LSpurple] (4.40,0.9) circle (2.2pt);
+\fill[LSpurple] (5.36,0.9) circle (2.2pt);\node[font=\scriptsize,text=LSpurple,left] at (0,0.9) {MC64};}
+\only<3->{\draw[->,LSteal!60] (1.71,0.82) -- (1.33,0.48);
+\draw[->,LSteal!60] (2.03,0.82) -- (1.65,0.48);
+\draw[->,LSteal!60] (2.40,0.82) -- (2.02,0.48);
+\draw[->,LSteal!60] (2.89,0.82) -- (2.51,0.48);
+\draw[->,LSteal!60] (3.55,0.82) -- (3.17,0.48);
+\draw[->,LSteal!60] (4.40,0.82) -- (4.02,0.48);
+\draw[->,LSteal!60] (5.36,0.82) -- (4.98,0.48);
+\fill[LSteal] (0.29,0.4) circle (2.2pt);
+\fill[LSteal] (0.68,0.4) circle (2.2pt);
+\fill[LSteal] (1.01,0.4) circle (2.2pt);
+\fill[LSteal] (1.33,0.4) circle (2.2pt);
+\fill[LSteal] (1.65,0.4) circle (2.2pt);
+\fill[LSteal] (2.02,0.4) circle (2.2pt);
+\fill[LSteal] (2.51,0.4) circle (2.2pt);
+\fill[LSteal] (3.17,0.4) circle (2.2pt);
+\fill[LSteal] (4.02,0.4) circle (2.2pt);
+\fill[LSteal] (4.98,0.4) circle (2.2pt);\node[font=\scriptsize,text=LSteal,left] at (0,0.4) {bottleneck};}
+\end{tikzpicture}\par
+{\scriptsize\color{LSgray} (ধারণাগত চিত্র — বিন্দুগুলো বানানো, কিন্তু আচরণটা corpus-এ মাপা)}
+\end{center}
+\begin{overlayarea}{\textwidth}{2.6cm}
+\only<1>{গ্যারান্টি একটা \textbf{দরজা}: worst ratio $< 1$ হলে convergence নিশ্চিত, না হলে কোনো গ্যারান্টি নেই। মাঝামাঝি কিছু নেই।}
+\only<2>{বেগুনি বিন্দু: MC64-এর worst ratio। কয়েকটা আগে থেকেই দরজার ভেতরে।}
+\only<3>{bottleneck প্রতিটাকে বামে সরায় (ভালো করে)। কিন্তু যারা বাইরে ছিল, তারা বাইরেই থাকে — দরজা পার হয় না।}
+\only<4>{\textbf{বাস্তব সংখ্যা:} 43টা matrix আগে থেকেই dominant। কোনো row permutation দিয়ে \rd{আর একটাও} নতুন matrix-কে $< 1$-এ আনা যায় না (400টা ছোট matrix-এ brute force দিয়ে যাচাই)। তাই 367টা জয় বাস্তব, কিন্তু গ্যারান্টির দরজা কেউ পার হয় না।}
+\end{overlayarea}
+\end{frame}
+
+
+\begin{frame}{১২. সৎ হিসাব: কোথায় আমাদের পদ্ধতি হারে}
+\begin{itemize}
+\item<1-> \textbf{\texttt{d\_ss}} (chemical process, $n = 53$): bottleneck-এর ক্রমে $\rho$ বাড়ে, $1.884 \to 29.605$। সবচেয়ে খারাপ row-কে বাঁচাতে গিয়ে বাকি সবার ক্ষতি। (selector এখানে MC64 বা none বেছে বাঁচিয়ে দেয়।)
+\item<2-> \textbf{Power iteration-এর মোটা আন্দাজ:} কাছাকাছি প্রার্থীদের মধ্যে মাঝে মাঝে ভুল ক্রম — 2টা rescue হারানো।
+\item<3-> \textbf{ILU-র সামনে reordering:} পুরো corpus-এ +30, $-$12। ILU-র ক্ষেত্রে এটা loss-free না।
+\item<4-> \textbf{MC64-কে "হারানো"র দাবি আমরা করি না:} MC64-এর উপর নিট লাভ +2। 199টা উদ্ধারের কৃতিত্ব reordering-এর \emph{আইডিয়ার}।
+\end{itemize}
+\end{frame}
+
+
+\begin{frame}{সারকথা: পুরো গল্প এক পাতায়}
+\begin{enumerate}
+\item<1-> Jacobi/GS/SOR diagonal দিয়ে ভাগ করে। 927-এর \rd{491টায়} diagonal-এ শূন্য $\Rightarrow$ চালানোই যায় না।
+\item<2-> শূন্যটা row-এর \textbf{ক্রমের} দোষ। row swap করলে সমীকরণ আর উত্তর একই থাকে ($PAx = Pb$)।
+\item<3-> scaling বা $PAP^T$ কাজে দেয় না। \textbf{শুধু row permutation}-ই নতুন entry diagonal-এ আনে।
+\item<4-> কোন ক্রম? এটা একটা \textbf{assignment problem} (perfect matching)।
+\item<5-> \textbf{MC64} গুণফল বড় করে — শূন্য সরায়, কিন্তু সব row-এর \emph{গড়} দেখে। min-sum আসলে MC64-ই।
+\item<6-> \textbf{Bottleneck} সবচেয়ে খারাপ row ratio কমায়, কারণ dominance লাগে \emph{প্রতিটা} row-এ। $R$ matrix $\rightarrow$ binary search $\rightarrow$ 0/1 assignment।
+\item<7-> \textbf{Selector} চারটা প্রার্থীর মধ্যে আন্দাজি $\rho_{GS}$ সবচেয়ে ছোটটা নেয়; "none" থাকায় কখনো খারাপ করে না।
+\item<8-> ফল: \gr{317 $\rightarrow$ 514 $\rightarrow$ 516}। বড় লাভ reordering-এর আইডিয়ার (+197), objective-এর নিজের +2। 367–0 জয় সত্ত্বেও threshold পার হয় না।
+\end{enumerate}
+\end{frame}
+
+
+\begin{frame}[plain]
+\vspace{2.2cm}
+\begin{center}
+{\Huge\bfseries ধন্যবাদ}\par\vspace{0.4cm}
+{\large প্রশ্ন?}\par\vspace{1cm}
+{\small\color{LSgray} সব সংখ্যা \texttt{solvebench\_lib} দিয়ে যাচাই করা · SolveBench · CSE 402 · Section A2}
+\end{center}
+\end{frame}
+
+\end{document}

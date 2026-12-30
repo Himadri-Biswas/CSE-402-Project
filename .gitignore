@@ -1,0 +1,41 @@
+# Credentials
+kaggle.json
+.env
+*.key
+
+# Matrix files (too large; see results/tables/dataset_manifest.csv)
+dataset/
+dataset_large/
+dataset_full/
+*.mtx
+
+# Python
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.pytest_cache/
+.venv/
+venv/
+
+# Scratch output left by running the notebooks locally
+.nbscratch/
+/solvebench/
+
+# LaTeX build files
+*.aux
+*.log
+*.nav
+*.out
+*.snm
+*.toc
+*.lof
+*.lot
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+
+# Editor and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
